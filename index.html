@@ -399,6 +399,17 @@
   .dym-opt { background: none; border: 0; padding: 0 2px; min-height: 0; color: var(--accent); font-weight: 800; font-size: 16px;
     text-decoration: underline; cursor: pointer; }
   .lyr-head { margin-top: 18px; }
+  /* emendas / medley 🔗 */
+  .sv-song.linked { position: relative; }
+  .sv-song.linked::before { content: ''; position: absolute; left: 17px; top: 70%; height: 70%; border-left: 3px dotted var(--chip); z-index: 1; }
+  .sv-link { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 800;
+    letter-spacing: .5px; text-transform: uppercase; vertical-align: middle; color: var(--accent-ink, #111); background: var(--accent); }
+  .se-link { opacity: .45; }
+  .se-link.on { opacity: 1; background: color-mix(in srgb, var(--accent) 30%, var(--panel2)) !important; box-shadow: inset 0 0 0 2px var(--accent); }
+  .blk-band.link { margin: 22px 0 0; color: var(--text); background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px solid var(--accent); }
+  .link-from { margin: 0 0 14px; font-size: 14px; font-weight: 700; color: var(--accent); }
+  .link-from b { color: var(--text); }
+  .read-next.linked { color: var(--accent); font-weight: 800; }
   /* nota da música no setlist */
   .read-note { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 18px; padding: 12px 14px; border-radius: 12px;
     font-size: 18px; font-weight: 700; line-height: 1.35; color: var(--text); white-space: pre-wrap;
@@ -485,8 +496,10 @@
     <div class="read-body">
       <p id="read-artist"></p>
       <div class="blk-band start hidden" id="blk-start"></div>
+      <div class="link-from hidden" id="link-from"></div>
       <div class="read-note hidden" id="read-note"></div>
       <div id="lyrics"></div>
+      <div class="blk-band link hidden" id="link-to"></div>
       <div class="blk-band end hidden" id="blk-end"></div>
     </div>
     <div id="nolyr" class="nolyr hidden">
@@ -878,6 +891,13 @@ function openSong(list, pos, setId, push = true, dir = 0) {
   // nota desta música neste setlist (fica fora do texto da letra)
   $('read-note').innerHTML = setId && it.note ? `<span class="rn-ico">📝</span><span>${esc(it.note)}</span>` : '';
   $('read-note').classList.toggle('hidden', !(setId && it.note));
+  // emendas (medley): veio emendado da anterior / emenda direto na próxima
+  const pv = setId && pos > 0 && list[pos - 1].link && song(list[pos - 1].id);
+  const nxl = setId && it.link && list[pos + 1] && song(list[pos + 1].id);
+  $('link-from').innerHTML = pv ? `🔗 vem emendada de <b>${esc(pv.title)}</b>` : '';
+  $('link-from').classList.toggle('hidden', !pv);
+  $('link-to').innerHTML = nxl ? `<span>🔗 Emenda direto em</span><b>${esc(nxl.title)}</b><em>sem pausa</em>` : '';
+  $('link-to').classList.toggle('hidden', !nxl);
   $('blk-end').innerHTML = setId && it.last && it.block
     ? `<span>■ Fim</span><b>${esc(it.block)}</b>${nextB ? `<em>próximo: ${esc(nextB)}</em>` : '<em>fim do show</em>'}` : '';
   $('blk-end').classList.toggle('hidden', !(setId && it.last && it.block));
@@ -892,7 +912,8 @@ function openSong(list, pos, setId, push = true, dir = 0) {
   $('read-pos').classList.toggle('hidden', !setId);
   // "a seguir": nome da próxima música do show
   const nx = setId && list[pos + 1] && song(list[pos + 1].id);
-  $('read-next').innerHTML = nx ? `a seguir: <b>${esc(nx.title)}</b>${list[pos + 1].block !== it.block && list[pos + 1].block ? ` <span class="rn-block" style="background:${list[pos + 1].color}">${esc(list[pos + 1].block)}</span>` : ''}` : '';
+  $('read-next').classList.toggle('linked', !!nxl);
+  $('read-next').innerHTML = nx ? `${nxl ? '🔗 emenda em' : 'a seguir'}: <b>${esc(nx.title)}</b>${list[pos + 1].block !== it.block && list[pos + 1].block ? ` <span class="rn-block" style="background:${list[pos + 1].color}">${esc(list[pos + 1].block)}</span>` : ''}` : '';
   $('v-read').classList.toggle('in-set', !!setId);
   $('read-next').classList.toggle('hidden', !nx);
   $('read-back').textContent = setId ? '← Setlist' : '←';
@@ -1027,7 +1048,7 @@ function setSongs(st) {
   return st.blocks.flatMap((b, bi) => {
     const its = b.items.filter(it => song(it.id));
     return its.map((it, i) => ({ id: it.id, block: b.name, bi, color: blockColor(st, bi),
-      first: i === 0, last: i === its.length - 1, note: (it.note || '').trim() }));
+      first: i === 0, last: i === its.length - 1, note: (it.note || '').trim(), link: !!it.link }));
   });
 }
 // cada bloco tem a sua cor: o 1º usa a cor do setlist e os outros são sorteados.
@@ -1078,7 +1099,7 @@ function openSetView(id, push = true) {
         const s = song(it.id); if (!s) return '';
         const pos = n++;
         const note = (it.note || '').trim();
-        return `<button class="sv-song" data-pos="${pos}"><span class="n">${pos + 1}</span><span>${esc(s.title)}${s.lyrics ? '' : ' <span class="nolyr-tag">(sem letra)</span>'}${note ? `<span class="sv-songnote">📝 ${esc(note)}</span>` : ''}</span></button>`;
+        return `<button class="sv-song${it.link ? ' linked' : ''}" data-pos="${pos}"><span class="n">${pos + 1}</span><span>${esc(s.title)}${s.lyrics ? '' : ' <span class="nolyr-tag">(sem letra)</span>'}${it.link ? '<span class="sv-link">🔗 emenda ↓</span>' : ''}${note ? `<span class="sv-songnote">📝 ${esc(note)}</span>` : ''}</span></button>`;
       }).join('') || '<div class="hint">Bloco vazio</div>'}</div></div>`).join('')
     || '<div class="empty">Setlist vazio. Toque em <b>Editar</b> para montar os blocos.</div>';
   $('sv-blocks').classList.toggle('anim', push);
@@ -1125,7 +1146,7 @@ function renderSetEditor() {
         <button data-act="bdel" data-b="${bi}">✕</button>
       </div>
       <div class="se-items">${b.items.map((it, ii) => {
-        const btns = `<button data-act="up" data-b="${bi}" data-i="${ii}">↑</button><button data-act="down" data-b="${bi}" data-i="${ii}">↓</button><button data-act="rm" data-b="${bi}" data-i="${ii}">✕</button>`;
+        const btns = `<button data-act="link" data-b="${bi}" data-i="${ii}" class="se-link${it.link ? ' on' : ''}" title="Emenda direto na próxima (medley)">🔗</button><button data-act="up" data-b="${bi}" data-i="${ii}">↑</button><button data-act="down" data-b="${bi}" data-i="${ii}">↓</button><button data-act="rm" data-b="${bi}" data-i="${ii}">✕</button>`;
         const s = song(it.id);
         return `<div class="se-item"><div class="t">${esc(s ? s.title : '(música apagada)')}
           <textarea class="se-note" rows="1" data-nb="${bi}" data-ni="${ii}" placeholder="📝 Nota (opcional) — ex.: entra só voz e bateria" maxlength="2000">${esc(it.note || '')}</textarea></div>${btns}</div>`;
@@ -1155,6 +1176,7 @@ $('se-blocks').onclick = e => {
   if (act === 'up') { if (ii > 0) [items[ii - 1], items[ii]] = [items[ii], items[ii - 1]]; else if (bi > 0) B[bi - 1].items.push(items.shift()); }
   if (act === 'down') { if (ii < items.length - 1) [items[ii + 1], items[ii]] = [items[ii], items[ii + 1]]; else if (bi < B.length - 1) B[bi + 1].items.unshift(items.pop()); }
   if (act === 'rm') items.splice(ii, 1);
+  if (act === 'link') { const it = items[ii]; if (it.link) delete it.link; else it.link = true; }
   if (act === 'addsong') return openPicker(bi);
   renderSetEditor();
 };
