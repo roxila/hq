@@ -467,24 +467,28 @@
     body > *:not(#print-sheet) { display: none !important; }
     #print-sheet { display: block; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
-  #print-sheet { --ps: #7c3aed; --ps-note: #b45309; font-family: 'Kalam', 'Comic Sans MS', cursive; }
+  #print-sheet { --ps: #7c3aed; --ps-note: #b45309; --ps-fs: 20pt; font-family: 'Kalam', 'Comic Sans MS', cursive; }
+  /* medição fora da tela, na largura útil da folha A4 */
+  #print-sheet.measure { display: block !important; position: absolute; left: -10000px; top: 0; width: 182mm; }
+  .ps-page { break-after: page; page-break-after: always; }
+  .ps-page:last-child { break-after: auto; page-break-after: auto; }
   .ps-head { text-align: center; margin-bottom: 8pt; }
-  .ps-title { font-family: 'Permanent Marker', 'Comic Sans MS', cursive; font-size: 34pt; line-height: 1; letter-spacing: 1pt; text-transform: uppercase; }
+  .ps-title { font-family: 'Permanent Marker', 'Comic Sans MS', cursive; font-size: 38pt; line-height: 1; letter-spacing: 1pt; text-transform: uppercase; }
+  .ps-head.small .ps-title { font-size: 22pt; }
   .ps-title .bolt { color: var(--ps); vertical-align: middle; margin: 0 10pt; }
-  .ps-sub { font-family: 'Permanent Marker', cursive; color: var(--ps); font-size: 10pt; letter-spacing: 3pt; text-transform: uppercase; }
   .ps-block { break-inside: avoid; page-break-inside: avoid; border-bottom: 1.5pt solid var(--ps); padding: 8pt 0 9pt; }
   .ps-block:last-child { border-bottom: 0; }
-  .ps-tag { display: inline-block; background: var(--ps); color: #fff; font-family: 'Permanent Marker', cursive; font-size: 10.5pt;
+  .ps-tag { display: inline-block; background: var(--ps); color: #fff; font-family: 'Permanent Marker', cursive; font-size: calc(var(--ps-fs) * .62);
     padding: 1pt 8pt 0; transform: rotate(-1.5deg); text-transform: uppercase; }
   .ps-fora { background: #fff; color: #555; border: 1.2pt dashed #777; }
   .ps-list { position: relative; margin: 4pt 0 0 3pt; padding-left: 13pt; border-left: 1.5pt solid var(--ps); }
   .ps-list::before, .ps-list::after { content: ''; position: absolute; left: 0; width: 6pt; border-top: 1.5pt solid var(--ps); }
   .ps-list::before { top: 0; } .ps-list::after { bottom: 0; }
-  .ps-song { font-weight: 700; font-size: 16pt; line-height: 1.22; text-transform: uppercase; }
+  .ps-song { font-weight: 700; font-size: var(--ps-fs); line-height: 1.22; text-transform: uppercase; }
   .ps-song.med { color: var(--ps); }
-  .ps-mini { font-family: 'Permanent Marker', cursive; font-size: 9.5pt; color: var(--ps-note); margin-left: 8pt; text-transform: uppercase; }
+  .ps-mini { font-family: 'Permanent Marker', cursive; font-size: calc(var(--ps-fs) * .55); color: var(--ps-note); margin-left: 8pt; text-transform: uppercase; }
   .ps-cue { display: inline-block; margin: 2pt 0; padding: 1pt 6pt 0; border: 1.2pt dashed var(--ps-note); border-radius: 3pt;
-    font-family: 'Permanent Marker', cursive; font-size: 9pt; color: var(--ps-note); text-transform: uppercase; }
+    font-family: 'Permanent Marker', cursive; font-size: calc(var(--ps-fs) * .55); color: var(--ps-note); text-transform: uppercase; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Permanent+Marker&display=swap">
 </head>
@@ -767,7 +771,7 @@ function show(v, push = true) {
   const el = $(v); el.classList.remove('view-in'); void el.offsetWidth; el.classList.add('view-in');
   window.scrollTo(0, 0);
   if (v !== 'v-read') stopScroll();
-  if (v === 'v-read') keepAwake(); else releaseAwake();
+  keepAwake(); // modo palco: tela sempre ligada com o app aberto
   if (push) history.pushState({ v }, '');
 }
 window.addEventListener('popstate', e => { show((e.state && e.state.v) || 'v-home', false); if (!e.state || e.state.v === 'v-home') renderHome(true); });
@@ -1030,12 +1034,14 @@ $('speed-minus').onclick = () => { db.speed = Math.max(5, db.speed - 5); save();
 $('speed-plus').onclick = () => { db.speed = Math.min(200, db.speed + 5); save(); uiScroll(); };
 $('lyrics').onclick = () => { if (scrolling) stopScroll(); };
 
-// tela sempre ligada durante a leitura
+// modo palco: a tela não apaga enquanto o app está aberto (o sistema solta ao sair do app; pega de novo ao voltar)
 let wake = null;
-async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen');
+async function keepAwake() { try { if ('wakeLock' in navigator && !wake && !document.hidden) { wake = await navigator.wakeLock.request('screen');
   wake.addEventListener('release', () => wake = null); } } catch (e) {} }
-function releaseAwake() { if (wake) { wake.release(); wake = null; } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('v-read').classList.contains('hidden')) keepAwake(); });
+keepAwake();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+// alguns aparelhos só liberam depois de um toque na tela
+document.addEventListener('pointerdown', () => { if (!wake) keepAwake(); }, { passive: true });
 
 // ---------- editor de música ----------
 function openSongEditor(id) {
@@ -1179,18 +1185,33 @@ function buildPrintSheet(st) {
     if (!rows) return '';
     const tag = b.name ? `<span class="ps-tag">${esc(b.name)}</span>` : st.blocks.length > 1 ? '<span class="ps-tag ps-fora">fora de bloco</span>' : '';
     return `<div class="ps-block">${tag}<div class="ps-list">${rows}</div></div>`;
-  }).join('');
+  }).filter(Boolean);
   const el = $('print-sheet');
   el.style.setProperty('--ps', st.color || COLORS[0]);
   const bolt = '<svg class="bolt" viewBox="0 0 24 32" width="16pt" height="22pt"><path d="M14 1 3 18h8l-3 13 13-19h-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
-  el.innerHTML = `<div class="ps-head"><div class="ps-title">${bolt}${esc(st.name)}${bolt}</div>
-    ${st.sub ? `<div class="ps-sub">${esc(st.sub)}</div>` : ''}</div>${blocks}`;
+  // folha 1: nome grande com raios; da folha 2 em diante: nome menor no topo (a observação/local não sai)
+  const head = big => `<div class="ps-head${big ? '' : ' small'}"><div class="ps-title">${big ? bolt : ''}${esc(st.name)}${big ? bolt : ''}</div></div>`;
+  // divide os blocos em folhas A4 (bloco nunca é cortado) e usa a maior letra que caiba em até 2 folhas
+  const PAGE = 265 * 96 / 25.4; // altura útil da folha em px (A4 menos as margens, com folga)
+  let pages = [];
+  el.classList.add('measure');
+  for (let fs = 24; fs >= 16; fs--) {
+    el.style.setProperty('--ps-fs', fs + 'pt');
+    el.innerHTML = head(true) + head(false) + blocks.join('');
+    const [h1, h2, ...bh] = [...el.children].map(c => c.getBoundingClientRect().height);
+    pages = []; let cur = [], used = h1;
+    blocks.forEach((b, i) => { if (cur.length && used + bh[i] > PAGE) { pages.push(cur); cur = []; used = h2; } cur.push(b); used += bh[i]; });
+    pages.push(cur);
+    if (pages.length <= 2) break;
+  }
+  el.classList.remove('measure');
+  el.innerHTML = pages.map((p, i) => `<div class="ps-page">${head(i === 0)}${p.join('')}</div>`).join('');
 }
 $('sv-print').onclick = async () => {
   const st = db.sets.find(x => x.id === viewSet); if (!st) return;
-  buildPrintSheet(st);
-  // espera as letras de mão carregarem (sem internet, imprime com a letra padrão)
+  // espera as letras de mão carregarem antes de medir (sem internet, imprime com a letra padrão)
   try { await Promise.race([Promise.all(['700 16pt Kalam', '16pt "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+  buildPrintSheet(st);
   window.print();
 };
 window.addEventListener('afterprint', () => { $('print-sheet').innerHTML = ''; });
