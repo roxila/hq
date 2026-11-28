@@ -391,6 +391,10 @@
     box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--chip) 60%, #fff); animation: viewIn .35s both, lastPulse 2s ease-in-out 2 .4s; }
   @keyframes lastPulse { 50% { filter: brightness(1.35); } }
   .blk-band.start em { color: #fff; opacity: .9; }
+  /* música fora de bloco (bloco sem nome num setlist com blocos) */
+  .blk-band.start.fora { color: var(--text); background: color-mix(in srgb, var(--muted) 14%, transparent);
+    border: 2px dashed var(--muted); box-shadow: none; }
+  .blk-band.start.fora em { color: var(--muted); }
   .blk-band.end { margin: 26px 0 0; color: var(--chip); background: color-mix(in srgb, var(--chip) 12%, transparent);
     border: 2px dashed var(--chip); filter: brightness(1.25); }
   .blk-band span { opacity: .85; } .blk-band b { font-size: 16px; }
@@ -884,13 +888,16 @@ function openSong(list, pos, setId, push = true, dir = 0) {
   // próximo bloco; músicas "por fora" (bloco sem nome) não contam como fim do show
   const nextB = list[pos + 1] && (list[pos + 1].block || 'músicas fora de bloco');
   // faixa do topo: início do bloco, última do bloco, ou as duas (bloco de uma música só)
-  const top = !setId || !it.block ? '' :
+  const fora = !!(setId && !it.block && st && st.blocks.length > 1);
+  const top = fora ? `<span>○ Fora de bloco</span><b>música avulsa</b><em>${nextB && list[pos + 1].block ? 'depois: ' + esc(nextB) : !list[pos + 1] ? 'última do show' : ''}</em>` :
+    !setId || !it.block ? '' :
     it.first && it.last ? `<span>▶ Bloco de uma música</span><b>${esc(it.block)}</b><em>${nextB ? 'depois: ' + esc(nextB) : 'fim do show'}</em>` :
     it.first ? `<span>▶ Início</span><b>${esc(it.block)}</b>` :
     it.last ? `<span>⚑ Última do bloco</span><b>${esc(it.block)}</b><em>${nextB ? 'depois: ' + esc(nextB) : 'última do show'}</em>` : '';
   $('blk-start').innerHTML = top;
   $('blk-start').classList.toggle('hidden', !top);
-  $('blk-start').classList.toggle('last', !!(setId && it.last && !it.first));
+  $('blk-start').classList.toggle('last', !fora && !!(setId && it.last && !it.first));
+  $('blk-start').classList.toggle('fora', fora);
   // nota desta música neste setlist (fica fora do texto da letra)
   $('read-note').innerHTML = setId && it.note ? `<span class="rn-ico">📝</span><span>${esc(it.note)}</span>` : '';
   $('read-note').classList.toggle('hidden', !(setId && it.note));
