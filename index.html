@@ -110,6 +110,8 @@
   .set-date { display: inline-block; font-size: 13px; font-weight: 700; color: #fff; background: var(--c, var(--chip));
     padding: 2px 8px; border-radius: 4px; margin-right: 6px; }
   .set-item.past { opacity: .55; }
+  .sv-fora { display: inline-block; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--muted, #888);
+    color: var(--muted, #888); font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
   .sv-block { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid color-mix(in srgb, var(--chip) 60%, transparent); }
   .chip { display: inline-block; background: var(--chip); color: #fff; font-weight: 800; text-transform: uppercase;
     font-size: 14px; letter-spacing: .5px; padding: 4px 10px; border-radius: 4px; margin-bottom: 8px; }
@@ -879,7 +881,8 @@ function openSong(list, pos, setId, push = true, dir = 0) {
   const st = setId && db.sets.find(x => x.id === setId);
   $('v-read').style.setProperty('--chip', it.color || (st && st.color) || 'var(--accent)');
   // faixas de início/fim de bloco (fora do texto da letra)
-  const nextB = list[pos + 1] && list[pos + 1].block;
+  // próximo bloco; músicas "por fora" (bloco sem nome) não contam como fim do show
+  const nextB = list[pos + 1] && (list[pos + 1].block || 'músicas fora de bloco');
   // faixa do topo: início do bloco, última do bloco, ou as duas (bloco de uma música só)
   const top = !setId || !it.block ? '' :
     it.first && it.last ? `<span>▶ Bloco de uma música</span><b>${esc(it.block)}</b><em>${nextB ? 'depois: ' + esc(nextB) : 'fim do show'}</em>` :
@@ -1094,7 +1097,7 @@ function openSetView(id, push = true) {
   $('v-setview').style.setProperty('--chip', st.color || COLORS[0]);
   let n = 0;
   $('sv-blocks').innerHTML = st.blocks.map((b, bi) => `<div class="sv-block" style="--chip:${blockColor(st, bi)}">
-      ${b.name ? `<div class="chip">${esc(b.name)}</div>` : ''}
+      ${b.name ? `<div class="chip">${esc(b.name)}</div>` : st.blocks.length > 1 ? '<div class="sv-fora">fora de bloco</div>' : ''}
       <div class="sv-items">${b.items.map(it => {
         const s = song(it.id); if (!s) return '';
         const pos = n++;
