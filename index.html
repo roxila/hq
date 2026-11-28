@@ -451,7 +451,42 @@
     .readbar #next::before { content: '▶'; font-size: 16px; }
     .sv-name { font-size: 30px; }
   }
+
+  /* avisos no meio do setlist (ex.: "Boa noite e apresentação") */
+  .sv-cue { display: inline-block; margin: 4px 0 6px 34px; padding: 3px 10px; border: 2px dashed var(--note); border-radius: 8px;
+    color: var(--note); font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+  .se-cueitem .se-cue { width: 100%; font: inherit; font-size: 14px; font-weight: 700; padding: 6px 10px; color: var(--note);
+    border: 2px dashed var(--note); background: transparent; }
+  .sv-actions { display: flex; justify-content: center; margin: -8px 0 18px; }
+
+  /* ---------- folha para imprimir ---------- */
+  #print-sheet { display: none; }
+  @media print {
+    @page { size: A4 portrait; margin: 12mm 14mm; }
+    html, body { background: #fff !important; }
+    body > *:not(#print-sheet) { display: none !important; }
+    #print-sheet { display: block; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  #print-sheet { --ps: #7c3aed; --ps-note: #b45309; font-family: 'Kalam', 'Comic Sans MS', cursive; }
+  .ps-head { text-align: center; margin-bottom: 8pt; }
+  .ps-title { font-family: 'Permanent Marker', 'Comic Sans MS', cursive; font-size: 34pt; line-height: 1; letter-spacing: 1pt; text-transform: uppercase; }
+  .ps-title .bolt { color: var(--ps); vertical-align: middle; margin: 0 10pt; }
+  .ps-sub { font-family: 'Permanent Marker', cursive; color: var(--ps); font-size: 10pt; letter-spacing: 3pt; text-transform: uppercase; }
+  .ps-block { break-inside: avoid; page-break-inside: avoid; border-bottom: 1.5pt solid var(--ps); padding: 8pt 0 9pt; }
+  .ps-block:last-child { border-bottom: 0; }
+  .ps-tag { display: inline-block; background: var(--ps); color: #fff; font-family: 'Permanent Marker', cursive; font-size: 10.5pt;
+    padding: 1pt 8pt 0; transform: rotate(-1.5deg); text-transform: uppercase; }
+  .ps-fora { background: #fff; color: #555; border: 1.2pt dashed #777; }
+  .ps-list { position: relative; margin: 4pt 0 0 3pt; padding-left: 13pt; border-left: 1.5pt solid var(--ps); }
+  .ps-list::before, .ps-list::after { content: ''; position: absolute; left: 0; width: 6pt; border-top: 1.5pt solid var(--ps); }
+  .ps-list::before { top: 0; } .ps-list::after { bottom: 0; }
+  .ps-song { font-weight: 700; font-size: 16pt; line-height: 1.22; text-transform: uppercase; }
+  .ps-song.med { color: var(--ps); }
+  .ps-mini { font-family: 'Permanent Marker', cursive; font-size: 9.5pt; color: var(--ps-note); margin-left: 8pt; text-transform: uppercase; }
+  .ps-cue { display: inline-block; margin: 2pt 0; padding: 1pt 6pt 0; border: 1.2pt dashed var(--ps-note); border-radius: 3pt;
+    font-family: 'Permanent Marker', cursive; font-size: 9pt; color: var(--ps-note); text-transform: uppercase; }
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Permanent+Marker&display=swap">
 </head>
 <body>
 
@@ -561,6 +596,7 @@
       <div class="sv-sub" id="sv-sub"></div>
       <div class="sv-date" id="sv-date"></div>
     </div>
+    <div class="sv-actions"><button class="ghost" id="sv-print">🖨️ Imprimir folha</button></div>
     <div id="sv-blocks"></div>
   </main>
 </section>
@@ -1106,6 +1142,7 @@ function openSetView(id, push = true) {
   $('sv-blocks').innerHTML = st.blocks.map((b, bi) => `<div class="sv-block" style="--chip:${blockColor(st, bi)}">
       ${b.name ? `<div class="chip">${esc(b.name)}</div>` : st.blocks.length > 1 ? '<div class="sv-fora">fora de bloco</div>' : ''}
       <div class="sv-items">${b.items.map(it => {
+        if (it.t === 'c') return it.text && it.text.trim() ? `<div class="sv-cue">📣 ${esc(it.text.trim())}</div>` : '';
         const s = song(it.id); if (!s) return '';
         const pos = n++;
         const note = (it.note || '').trim();
@@ -1125,6 +1162,38 @@ $('sv-blocks').onclick = e => { const b = e.target.closest('[data-pos]'); if (!b
   openSong(setSongs(st), +b.dataset.pos, st.id); };
 $('sv-back').onclick = () => { back(); renderHome(); };
 $('sv-edit').onclick = () => openSetEditor(viewSet);
+
+// ---------- folha para imprimir ----------
+// Músicas de medley (emendadas) saem na cor do setlist; notas curtas (até 30 letras, uma linha)
+// saem pequenas ao lado do nome; avisos saem num quadro tracejado. Notas longas ficam só no app.
+function buildPrintSheet(st) {
+  const flat = st.blocks.flatMap(b => b.items.filter(it => it.t === 's' && song(it.id)));
+  const med = new Set(); flat.forEach((it, i) => { if (it.link) { med.add(it); if (flat[i + 1]) med.add(flat[i + 1]); } });
+  const blocks = st.blocks.map(b => {
+    const rows = b.items.map(it => {
+      if (it.t === 'c') return it.text && it.text.trim() ? `<div><span class="ps-cue">${esc(it.text.trim())}</span></div>` : '';
+      const s = song(it.id); if (!s) return '';
+      const n = (it.note || '').trim(); const mini = n && !n.includes('\n') && n.length <= 30 ? `<span class="ps-mini">${esc(n)}</span>` : '';
+      return `<div class="ps-song${med.has(it) ? ' med' : ''}">${esc(s.title.replace(/\s*\([^)]*\)/g, '').replace(/\s+-\s+.*$/, '').trim() || s.title)}${mini}</div>`;
+    }).join('');
+    if (!rows) return '';
+    const tag = b.name ? `<span class="ps-tag">${esc(b.name)}</span>` : st.blocks.length > 1 ? '<span class="ps-tag ps-fora">fora de bloco</span>' : '';
+    return `<div class="ps-block">${tag}<div class="ps-list">${rows}</div></div>`;
+  }).join('');
+  const el = $('print-sheet');
+  el.style.setProperty('--ps', st.color || COLORS[0]);
+  const bolt = '<svg class="bolt" viewBox="0 0 24 32" width="16pt" height="22pt"><path d="M14 1 3 18h8l-3 13 13-19h-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  el.innerHTML = `<div class="ps-head"><div class="ps-title">${bolt}${esc(st.name)}${bolt}</div>
+    ${st.sub ? `<div class="ps-sub">${esc(st.sub)}</div>` : ''}</div>${blocks}`;
+}
+$('sv-print').onclick = async () => {
+  const st = db.sets.find(x => x.id === viewSet); if (!st) return;
+  buildPrintSheet(st);
+  // espera as letras de mão carregarem (sem internet, imprime com a letra padrão)
+  try { await Promise.race([Promise.all(['700 16pt Kalam', '16pt "Permanent Marker"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+  window.print();
+};
+window.addEventListener('afterprint', () => { $('print-sheet').innerHTML = ''; });
 // ao voltar da leitura para a tela do setlist, atualiza (ex.: letra editada)
 window.addEventListener('popstate', e => { if (e.state && e.state.v === 'v-setview' && viewSet) openSetView(viewSet, false); });
 
@@ -1156,6 +1225,8 @@ function renderSetEditor() {
         <button data-act="bdel" data-b="${bi}">✕</button>
       </div>
       <div class="se-items">${b.items.map((it, ii) => {
+        const mv = `<button data-act="up" data-b="${bi}" data-i="${ii}">↑</button><button data-act="down" data-b="${bi}" data-i="${ii}">↓</button><button data-act="rm" data-b="${bi}" data-i="${ii}">✕</button>`;
+        if (it.t === 'c') return `<div class="se-item se-cueitem"><div class="t"><input type="text" class="se-cue" data-cb="${bi}" data-ci="${ii}" value="${esc(it.text || '')}" placeholder="📣 Aviso (ex.: Boa noite e apresentação)" maxlength="80"></div>${mv}</div>`;
         const btns = `<button data-act="link" data-b="${bi}" data-i="${ii}" class="se-link${it.link ? ' on' : ''}" title="Emenda direto na próxima (medley)">🔗</button><button data-act="up" data-b="${bi}" data-i="${ii}">↑</button><button data-act="down" data-b="${bi}" data-i="${ii}">↓</button><button data-act="rm" data-b="${bi}" data-i="${ii}">✕</button>`;
         const s = song(it.id);
         return `<div class="se-item"><div class="t">${esc(s ? s.title : '(música apagada)')}
@@ -1163,6 +1234,7 @@ function renderSetEditor() {
       }).join('') || '<div class="hint">Nenhuma música neste bloco ainda.</div>'}</div>
       <div class="se-add">
         <button class="primary" data-act="addsong" data-b="${bi}">＋ Música</button>
+        <button data-act="addcue" data-b="${bi}" title="Um recado no meio do bloco, sai na folha impressa">＋ Aviso</button>
       </div>
     </div>`).join('');
   $('se-blocks').querySelectorAll('.se-note').forEach(growNote);
@@ -1173,6 +1245,7 @@ $('se-blocks').addEventListener('input', e => {
   if (e.target.classList.contains('se-note')) growNote(e.target);
   const d = e.target.dataset;
   if (d.bname !== undefined) draft.blocks[+d.bname].name = e.target.value;
+  if (d.cb !== undefined) draft.blocks[+d.cb].items[+d.ci].text = e.target.value;
   if (d.nb !== undefined) { const it = draft.blocks[+d.nb].items[+d.ni]; const v = e.target.value; if (v.trim()) it.note = v; else delete it.note; }
 });
 $('se-blocks').onclick = e => {
@@ -1188,6 +1261,8 @@ $('se-blocks').onclick = e => {
   if (act === 'rm') items.splice(ii, 1);
   if (act === 'link') { const it = items[ii]; if (it.link) delete it.link; else it.link = true; }
   if (act === 'addsong') return openPicker(bi);
+  if (act === 'addcue') { items.push({ t: 'c', text: '' }); renderSetEditor();
+    const inp = document.querySelector(`[data-cb="${bi}"][data-ci="${items.length - 1}"]`); if (inp) inp.focus(); return; }
   renderSetEditor();
 };
 $('se-add-block').onclick = () => { draft.blocks.push({ name: `Bloco ${draft.blocks.length + 1}`, items: [] }); renderSetEditor();
@@ -1195,6 +1270,7 @@ $('se-add-block').onclick = () => { draft.blocks.push({ name: `Bloco ${draft.blo
 $('set-save').onclick = () => {
   const name = $('s-name').value.trim(); if (!name) return toast('Dê um nome ao setlist.');
   draft.name = name; draft.sub = $('s-sub').value.trim(); draft.date = $('s-date').value || '';
+  draft.blocks.forEach(b => b.items = b.items.filter(it => it.t !== 'c' || (it.text = (it.text || '').trim()))); // avisos vazios saem
   if (editingSet) Object.assign(db.sets.find(x => x.id === editingSet), draft);
   else { draft.id = uid(); db.sets.push(draft); }
   save(); toast('Setlist salvo!'); back();
@@ -1599,5 +1675,6 @@ if (sync.token && navigator.onLine) (sync.dirty ? pushNow(false) : pullNow(false
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
+<div id="print-sheet"></div>
 </body>
 </html>
