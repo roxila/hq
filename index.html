@@ -856,7 +856,8 @@ function lev(a, b, max) {
   }
   return prev[b.length];
 }
-const tol = w => w.length <= 3 ? 0 : w.length <= 5 ? 1 : 2;
+// erros aceitos por palavra: 3 letras já aceitam 1 erro ("wat" → "what"); 6 ou mais aceitam 2
+const tol = w => w.length <= 2 ? 0 : w.length <= 5 ? 1 : 2;
 // distância de uma palavra digitada até a palavra do nome (aceita digitar só o começo: "hote" → "hotel")
 function wordDist(w, t) {
   if (t.startsWith(w)) return 0;
@@ -875,7 +876,8 @@ function searchSongs(list, raw) {
     else if ((' ' + t).includes(' ' + q)) score = 90;
     else if (t.includes(q) || t.replace(/ /g, '').includes(qc)) score = 80;
     else if (a.includes(q) || a.replace(/ /g, '').includes(qc)) score = 70;
-    else if (words.every(w => ta.includes(w))) score = 65;
+    // cada palavra digitada tem que ser o começo de uma palavra (não vale "wat" dentro de "clearwater")
+    else if (words.every(w => (' ' + ta).includes(' ' + w))) score = 65;
     if (score) { names.push([score, s]); continue; }
     // com erro de digitação: cada palavra digitada precisa parecer com alguma palavra do nome ou do artista
     const tw = ta.split(' ');
@@ -885,7 +887,11 @@ function searchSongs(list, raw) {
       for (const x of tw) { const dx = wordDist(w, x); if (dx < d) { d = dx; best = dx ? x : w; } }
       if (d > tol(w)) { dist = -1; break; } dist += d; fix.push(best);
     }
-    if (dist > 0) { close.push([dist, s, fix.join(' ')]); continue; }
+    if (dist > 0) {
+      // empate: vem antes quem tem as palavras corrigidas juntas no nome ("wat is" → "What Is Love", não "I Want to Know…")
+      const ph = fix.join(' '), near = t.startsWith(ph) ? 0 : (' ' + t + ' ').includes(' ' + ph + ' ') ? 0.3 : t.includes(ph) ? 0.5 : 0.9;
+      close.push([dist + near, s, ph]); continue;
+    }
     if (q.length >= 3 && simp(s.lyrics).includes(q)) lyr.push(s);
   }
   names.sort((x, y) => y[0] - x[0]);
