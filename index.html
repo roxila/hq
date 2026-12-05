@@ -1187,26 +1187,43 @@ function buildPrintSheet(st) {
       const s = song(it.id); if (!s) return '';
       const n = (it.note || '').trim(); const mini = n && !n.includes('\n') && n.length <= 30 ? `<span class="ps-mini">${esc(n)}</span>` : '';
       return `<div class="ps-song${med.has(it) ? ' med' : ''}">${esc(s.title.replace(/\s*\([^)]*\)/g, '').replace(/\s+-\s+.*$/, '').trim() || s.title)}${mini}</div>`;
-    }).join('');
-    if (!rows) return '';
-    const tag = b.name ? `<span class="ps-tag">${esc(b.name)}</span>` : st.blocks.length > 1 ? '<span class="ps-tag ps-fora">fora de bloco</span>' : '';
-    return `<div class="ps-block">${tag}<div class="ps-list">${rows}</div></div>`;
+    }).filter(Boolean);
+    return rows.length ? { name: b.name, rows } : null;
   }).filter(Boolean);
+  const tagOf = (name, cont) => name ? `<span class="ps-tag">${esc(name)}${cont ? ' (cont.)' : ''}</span>`
+    : st.blocks.length > 1 ? `<span class="ps-tag ps-fora">fora de bloco${cont ? ' (cont.)' : ''}</span>` : '';
+  const blockHtml = (b, rows, cont) => `<div class="ps-block">${tagOf(b.name, cont)}<div class="ps-list">${rows.join('')}</div></div>`;
   const el = $('print-sheet');
   el.style.setProperty('--ps', st.color || COLORS[0]);
   const bolt = '<svg class="bolt" viewBox="0 0 24 32" width="16pt" height="22pt"><path d="M14 1 3 18h8l-3 13 13-19h-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
   // folha 1: nome grande com raios; da folha 2 em diante: nome menor no topo (a observação/local não sai)
   const head = big => `<div class="ps-head${big ? '' : ' small'}"><div class="ps-title">${big ? bolt : ''}${esc(st.name)}${big ? bolt : ''}</div></div>`;
-  // divide os blocos em folhas A4 (bloco nunca é cortado) e usa a maior letra que caiba em até 2 folhas
+  // divide em folhas A4 e usa a maior letra que caiba em até 2 folhas. Bloco que cabe numa folha não é cortado;
+  // bloco maior que uma folha (ex.: setlist sem blocos) continua na folha seguinte com "(cont.)".
   const PAGE = 265 * 96 / 25.4; // altura útil da folha em px (A4 menos as margens, com folga)
   let pages = [];
   el.classList.add('measure');
   for (let fs = 24; fs >= 16; fs--) {
     el.style.setProperty('--ps-fs', fs + 'pt');
-    el.innerHTML = head(true) + head(false) + blocks.join('');
-    const [h1, h2, ...bh] = [...el.children].map(c => c.getBoundingClientRect().height);
+    el.innerHTML = head(true) + head(false) + blocks.map(b => blockHtml(b, b.rows)).join('');
+    const kids = [...el.children], H = c => c.getBoundingClientRect().height;
+    const h1 = H(kids[0]), h2 = H(kids[1]);
+    const bh = kids.slice(2).map(H), rh = kids.slice(2).map(k => [...k.querySelector('.ps-list').children].map(H));
+    const ov = bh.map((h, i) => h - rh[i].reduce((a, x) => a + x, 0)); // etiqueta, margens e linha do bloco
     pages = []; let cur = [], used = h1;
-    blocks.forEach((b, i) => { if (cur.length && used + bh[i] > PAGE) { pages.push(cur); cur = []; used = h2; } cur.push(b); used += bh[i]; });
+    const newPage = () => { pages.push(cur); cur = []; used = h2; };
+    blocks.forEach((b, i) => {
+      if (used + bh[i] <= PAGE) { cur.push(blockHtml(b, b.rows)); used += bh[i]; return; }
+      if (cur.length && h2 + bh[i] <= PAGE) { newPage(); cur.push(blockHtml(b, b.rows)); used += bh[i]; return; }
+      let start = 0;
+      while (start < b.rows.length) {
+        let h = ov[i], end = start;
+        while (end < b.rows.length && used + h + rh[i][end] <= PAGE) h += rh[i][end++];
+        if (end === start) { if (cur.length) { newPage(); continue; } h += rh[i][end++]; } // folha vazia: põe ao menos uma
+        cur.push(blockHtml(b, b.rows.slice(start, end), start > 0)); used += h; start = end;
+        if (start < b.rows.length) newPage();
+      }
+    });
     pages.push(cur);
     if (pages.length <= 2) break;
   }
