@@ -509,6 +509,13 @@
   .ps-mini { font-family: 'Permanent Marker', cursive; font-size: calc(var(--ps-fs) * .55); color: var(--ps-note); margin-left: 8pt; text-transform: uppercase; }
   .ps-cue { display: inline-block; margin: 2pt 0; padding: 1pt 6pt 0; border: 1.2pt dashed var(--ps-note); border-radius: 3pt;
     font-family: 'Permanent Marker', cursive; font-size: calc(var(--ps-fs) * .55); color: var(--ps-note); text-transform: uppercase; }
+  /* set grande: aperta o espaço dos blocos, em proporção à letra, para caber em 2 folhas */
+  #print-sheet.tight .ps-head { margin-bottom: 3pt; }
+  #print-sheet.tight .ps-block { padding: calc(var(--ps-fs) * .24) 0 calc(var(--ps-fs) * .28); font-size: calc(var(--ps-fs) * .6); line-height: 1.15; }
+  #print-sheet.tight .ps-tag { font-size: calc(var(--ps-fs) * .58); }
+  #print-sheet.tight .ps-list { margin-top: calc(var(--ps-fs) * .12); }
+  #print-sheet.tight .ps-song { line-height: 1.16; }
+  #print-sheet.tight .ps-cue { margin: 1pt 0; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Permanent+Marker&display=swap">
 </head>
@@ -1367,12 +1374,17 @@ function buildPrintSheet(st) {
   const bolt = '<svg class="bolt" viewBox="0 0 24 32" width="16pt" height="22pt"><path d="M14 1 3 18h8l-3 13 13-19h-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
   // folha 1: nome grande com raios; da folha 2 em diante: nome menor no topo (a observação/local não sai)
   const head = big => `<div class="ps-head${big ? '' : ' small'}"><div class="ps-title">${big ? bolt : ''}${esc(st.name)}${big ? bolt : ''}</div></div>`;
-  // divide em folhas A4 e usa a maior letra que caiba em até 2 folhas. Bloco que cabe numa folha não é cortado;
+  // divide em folhas A4 e usa a maior letra que caiba em 2 folhas, SEMPRE: primeiro com o espaço normal (24 a 18pt);
+  // se não couber, aperta o espaço dos blocos e vai diminuindo a letra até caber. Bloco que cabe numa folha não é cortado;
   // bloco maior que uma folha (ex.: setlist sem blocos) continua na folha seguinte com "(cont.)".
   const PAGE = 265 * 96 / 25.4; // altura útil da folha em px (A4 menos as margens, com folga)
   let pages = [];
   el.classList.add('measure');
-  for (let fs = 24; fs >= 16; fs--) {
+  const tries = [];
+  for (let f = 24; f >= 18; f--) tries.push([f, false]);
+  for (let f = 21; f >= 4; f -= .5) tries.push([f, true]);
+  for (const [fs, tight] of tries) {
+    el.classList.toggle('tight', tight);
     el.style.setProperty('--ps-fs', fs + 'pt');
     el.innerHTML = head(true) + head(false) + blocks.map(b => blockHtml(b, b.rows)).join('');
     const kids = [...el.children], H = c => c.getBoundingClientRect().height;
