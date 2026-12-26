@@ -429,6 +429,24 @@
   .sv-songnote { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
   #v-read.in-set .read-body { border-left: 4px solid var(--chip); padding-left: 18px; padding-bottom: 4px; }
   #lyrics { padding-bottom: 0; }
+  /* letra no tempo da música: verso atual forte, passados apagados, próximos em meio-tom */
+  .ln { cursor: pointer; border-radius: 8px; transition: opacity .25s, color .25s; }
+  .ln-gap { height: .8em; }
+  .ln-nota { display: none; }
+  #lyrics.tempo-on .ln { opacity: .62; font-weight: 700; }
+  #lyrics.tempo-on .ln.foi { opacity: .3; }
+  #lyrics.tempo-on .ln.agora { opacity: 1; }
+  #lyrics.tempo-on .ln-nota { display: block; opacity: .4; }
+  #lyrics.tempo-on .ln-nota.agora { opacity: 1; color: var(--accent); }
+  #lyrics.gravando .ln { opacity: .4; }
+  #lyrics.gravando .ln.foi { opacity: .75; }
+  #lyrics.gravando .ln.agora { opacity: 1; font-weight: 800; color: var(--accent); }
+  #tempo-tools { margin: 0 0 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #tempo-tools button { font-size: 14px; min-height: 40px; }
+  #grava-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--panel); border-top: 2px solid var(--accent);
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); text-align: center; }
+  #grava-bar .row { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+  #grava-bar .primary { flex: 1; max-width: 420px; min-height: 64px; font-size: 20px; }
   #v-read main { padding-bottom: 45vh; } /* espaço para a última linha não ficar atrás dos botões */
   @keyframes blkPop { 0% { transform: scale(1); } 35% { transform: scale(1.18); } 100% { transform: scale(1); } }
   #read-pos.blk-changed { animation: blkPop .5s cubic-bezier(.2,.9,.3,1.3); }
@@ -447,6 +465,7 @@
     /* todos os botões sempre numa linha só (dividem a largura), para o "Próxima" nunca cair para fora da tela */
     .readbar button { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; font-size: 15px; }
     .readbar #prev, .readbar #next { font-size: 0; flex-grow: 1.3; }
+    .readbar #scroll-btn { flex: 0 0 auto; padding: 0 8px; }
     .readbar #prev::before { content: '◀'; font-size: 16px; }
     .readbar #next::before { content: '▶'; font-size: 16px; }
     .sv-name { font-size: 30px; }
@@ -543,6 +562,7 @@
       <div class="blk-band start hidden" id="blk-start"></div>
       <div class="link-from hidden" id="link-from"></div>
       <div class="read-note hidden" id="read-note"></div>
+      <div id="tempo-tools" class="hidden"><button class="ghost" id="tempo-gravar">⏱ Gravar o tempo</button><button class="ghost hidden" id="tempo-ajuste"></button></div>
       <div id="lyrics"></div>
       <div class="blk-band link hidden" id="link-to"></div>
       <div class="blk-band end hidden" id="blk-end"></div>
@@ -565,6 +585,10 @@
     <button id="speed-minus" class="hidden">−</button>
     <button id="speed-plus" class="hidden">+</button>
     <button id="next">Próxima ▶</button>
+  </div>
+  <div id="grava-bar" class="hidden">
+    <div id="grava-msg"></div>
+    <div class="row"><button id="grava-cancelar">Cancelar</button><button id="grava-desfaz">↶ Voltar 1</button><button class="primary" id="grava-toque"></button></div>
   </div>
 </section>
 
@@ -770,7 +794,7 @@ function show(v, push = true) {
   views.forEach(x => $(x).classList.toggle('hidden', x !== v));
   const el = $(v); el.classList.remove('view-in'); void el.offsetWidth; el.classList.add('view-in');
   window.scrollTo(0, 0);
-  if (v !== 'v-read') stopScroll();
+  if (v !== 'v-read') { stopScroll(); pararTempo(); fecharGravacao(); }
   keepAwake(); // modo palco: tela sempre ligada com o app aberto
   if (push) history.pushState({ v }, '');
 }
@@ -923,7 +947,7 @@ function openSong(list, pos, setId, push = true, dir = 0) {
   const it = list[pos], s = song(it.id);
   $('read-title').textContent = s.title;
   $('read-artist').textContent = s.artist || '';
-  $('lyrics').textContent = s.lyrics;
+  pararTempo(); fecharGravacao(); renderLetra(s);
   // troca suave: a letra entra pelo lado para onde você foi
   const ly = $('lyrics'); ly.style.setProperty('--dx', dir > 0 ? '40px' : dir < 0 ? '-40px' : '0px');
   ly.classList.remove('lyr-in'); void ly.offsetWidth; ly.classList.add('lyr-in');
@@ -977,6 +1001,7 @@ function openSong(list, pos, setId, push = true, dir = 0) {
   $('prev').style.opacity = pos <= 0 ? .35 : 1; $('next').style.opacity = pos >= list.length - 1 ? .35 : 1;
   applyFs();
   if (push) show('v-read'); else { window.scrollTo(0, 0); stopScroll(); }
+  uiScroll();
 }
 function step(d) { const i = ctx.pos + d;
   if (i >= 0 && i < ctx.list.length) openSong(ctx.list, i, ctx.setId, false, d); }
@@ -1032,13 +1057,109 @@ function tick(t) { if (!scrolling) return; if (last) { acc += (t - last) / 1000 
   last = t; raf = requestAnimationFrame(tick); }
 function startScroll() { scrolling = true; last = 0; acc = 0; raf = requestAnimationFrame(tick); uiScroll(); }
 function stopScroll() { scrolling = false; cancelAnimationFrame(raf); uiScroll(); }
-function uiScroll() { $('scroll-btn').textContent = scrolling ? `⏸ ${db.speed}` : '▶ Rolar';
+function uiScroll() { if (temTempo(song(ctx.songId))) return uiTempo();
+  $('scroll-btn').textContent = scrolling ? `⏸ ${db.speed}` : '▶ Rolar';
   $('scroll-btn').classList.toggle('on', scrolling);
   $('speed-minus').classList.toggle('hidden', !scrolling); $('speed-plus').classList.toggle('hidden', !scrolling); }
-$('scroll-btn').onclick = () => scrolling ? stopScroll() : startScroll();
-$('speed-minus').onclick = () => { db.speed = Math.max(5, db.speed - 5); save(); uiScroll(); };
-$('speed-plus').onclick = () => { db.speed = Math.min(200, db.speed + 5); save(); uiScroll(); };
+$('scroll-btn').onclick = () => temTempo(song(ctx.songId)) ? (T.on ? pausarTempo() : tocarTempo(T.pos)) : scrolling ? stopScroll() : startScroll();
+$('speed-minus').onclick = () => { if (T.on) return mudaVelocidade(-1); db.speed = Math.max(5, db.speed - 5); save(); uiScroll(); };
+$('speed-plus').onclick = () => { if (T.on) return mudaVelocidade(1); db.speed = Math.min(200, db.speed + 5); save(); uiScroll(); };
 $('lyrics').onclick = () => { if (scrolling) stopScroll(); };
+
+// ---------- letra no tempo da música ----------
+// song.tempo = { t: [segundo em que começa cada verso não vazio], dur, vel? }. vel = velocidade em % (100 = a da gravação).
+const T = { on: false, pos: 0, base: 0, i: -2, raf: 0, solto: 0 }; // solto: até quando não puxar a tela (dedo rolando)
+const versos = s => (s && s.lyrics || '').split('\n').filter(l => l.trim());
+// se a letra foi editada e o número de versos mudou, os tempos não valem mais
+const temTempo = s => !!(s && s.tempo && s.tempo.t && s.tempo.t.length && s.tempo.t.length === versos(s).length);
+const vel = () => (song(ctx.songId).tempo.vel || 100) / 100;
+const mmss = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+function renderLetra(s) {
+  const el = $('lyrics'); el.classList.remove('tempo-on', 'gravando');
+  T.pos = 0; T.i = -2; T.marcos = [];
+  const cantavel = !!s.lyrics && s.lyrics !== '(Instrumental)';
+  $('tempo-tools').classList.toggle('hidden', !cantavel);
+  $('tempo-gravar').textContent = temTempo(s) ? '⏱ Regravar o tempo' : '⏱ Gravar o tempo';
+  if (!cantavel) { el.textContent = s.lyrics; return; }
+  const t = temTempo(s) ? s.tempo.t : null; let n = 0, h = '';
+  if (t && t[0] > 5) { h += '<div class="ln-nota" data-m="0">♪</div>'; T.marcos.push({ t: 0, m: 0 }); }
+  for (const l of s.lyrics.split('\n')) {
+    if (!l.trim()) { h += '<div class="ln-gap"></div>'; continue; }
+    h += `<div class="ln" data-i="${n}">${esc(l)}</div>`;
+    if (t) { T.marcos.push({ t: t[n], i: n });
+      const vai = t[n + 1] - t[n]; // trecho instrumental: nota musical no meio
+      if (vai > 12) { const m = T.marcos.length; h += `<div class="ln-nota" data-m="${m}">♪</div>`; T.marcos.push({ t: t[n] + 6, m }); } }
+    n++;
+  }
+  el.innerHTML = h;
+}
+const elMarco = k => k < 0 ? null : $('lyrics').querySelector('i' in T.marcos[k] ? `.ln[data-i="${T.marcos[k].i}"]` : `.ln-nota[data-m="${T.marcos[k].m}"]`);
+function destaca(k, pula) {
+  if (k === T.i) return; T.i = k;
+  const at = elMarco(k), vi = [...$('lyrics').querySelectorAll('.ln, .ln-nota')], ia = vi.indexOf(at);
+  vi.forEach((e, x) => { e.classList.toggle('foi', x < ia); e.classList.toggle('agora', x === ia); });
+  if (at && (pula || performance.now() > T.solto)) at.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function passoTempo() {
+  if (!T.on) return;
+  T.pos = (performance.now() - T.base) / 1000 * vel();
+  let k = -1; while (k + 1 < T.marcos.length && T.marcos[k + 1].t <= T.pos) k++;
+  destaca(k);
+  const seg = Math.floor(T.pos); if (seg !== T.seg) { T.seg = seg; uiTempo(); }
+  const s = song(ctx.songId), fim = Math.max(s.tempo.dur || 0, s.tempo.t[s.tempo.t.length - 1] + 8);
+  if (T.pos > fim) { pararTempo(); return uiTempo(); }
+  T.raf = requestAnimationFrame(passoTempo);
+}
+function tocarTempo(de, pula) {
+  cancelAnimationFrame(T.raf); T.on = true; T.pos = de; T.base = performance.now() - de * 1000 / vel(); T.i = -2; T.solto = 0;
+  $('lyrics').classList.add('tempo-on'); uiTempo(); passoTempo();
+}
+function pausarTempo() { T.on = false; cancelAnimationFrame(T.raf); uiTempo(); }
+function pararTempo() { T.on = false; cancelAnimationFrame(T.raf); T.pos = 0; T.i = -2; $('lyrics').classList.remove('tempo-on'); }
+function mudaVelocidade(d) { const s = song(ctx.songId);
+  s.tempo.vel = Math.min(150, Math.max(50, (s.tempo.vel || 100) + d)); T.base = performance.now() - T.pos * 1000 / vel(); save(); uiTempo(); }
+function uiTempo() {
+  $('scroll-btn').textContent = T.on ? '⏸ ' + mmss(T.pos) : T.pos ? '▶ ' + mmss(T.pos) : '▶ Tocar';
+  $('scroll-btn').classList.toggle('on', T.on);
+  $('speed-minus').classList.toggle('hidden', !T.on); $('speed-plus').classList.toggle('hidden', !T.on);
+  const v = song(ctx.songId).tempo.vel || 100;
+  $('tempo-ajuste').classList.toggle('hidden', v === 100); $('tempo-ajuste').textContent = `velocidade ${v}% · voltar a 100%`;
+}
+$('tempo-ajuste').onclick = () => { const s = song(ctx.songId); delete s.tempo.vel; if (T.on) T.base = performance.now() - T.pos * 1000; save(); uiTempo(); };
+// tocar num verso: vai para ele e segue no tempo dali
+$('lyrics').addEventListener('click', e => {
+  const l = e.target.closest('.ln'); if (!l) return;
+  if (G) return marcarVerso();
+  const s = song(ctx.songId); if (temTempo(s)) tocarTempo(s.tempo.t[+l.dataset.i]); });
+// rolou com o dedo: não puxa a tela de volta por alguns segundos
+['touchmove', 'wheel'].forEach(ev => $('v-read').addEventListener(ev, () => { T.solto = performance.now() + 4000; }, { passive: true }));
+
+// gravar o tempo: começa junto com o VS e toca na tela a cada verso
+let G = null;
+$('tempo-gravar').onclick = () => { stopScroll(); pararTempo(); uiScroll(); G = { t: [], ini: 0 };
+  $('lyrics').classList.add('gravando'); $('grava-bar').classList.remove('hidden'); document.querySelector('.readbar').classList.add('hidden'); uiGravacao(); };
+function uiGravacao() {
+  const v = versos(song(ctx.songId)), n = G.t.length;
+  $('grava-msg').textContent = !G.ini ? 'Dê o play no VS e toque em Começar no mesmo instante.' : `Toque quando começar o verso destacado (${n + 1} de ${v.length})`;
+  $('grava-toque').textContent = !G.ini ? '● Começar' : 'Começou este verso';
+  $('grava-desfaz').disabled = !n;
+  const at = G.ini && $('lyrics').querySelector(`.ln[data-i="${n}"]`);
+  $('lyrics').querySelectorAll('.ln').forEach((e, x) => { e.classList.toggle('foi', x < n); e.classList.toggle('agora', e === at); });
+  if (at) at.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function marcarVerso() {
+  if (!G.ini) { G.ini = performance.now(); return uiGravacao(); }
+  G.t.push(Math.round((performance.now() - G.ini) / 100) / 10);
+  const s = song(ctx.songId);
+  if (G.t.length < versos(s).length) return uiGravacao();
+  s.tempo = { t: G.t, dur: Math.round(G.t[G.t.length - 1] + 10), gravado: true };
+  save(); fecharGravacao(); renderLetra(s); uiScroll(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('Tempo gravado!');
+}
+function fecharGravacao() { if (!G) return; G = null; $('lyrics').classList.remove('gravando'); $('grava-bar').classList.add('hidden');
+  document.querySelector('.readbar').classList.remove('hidden'); $('lyrics').querySelectorAll('.ln').forEach(e => e.classList.remove('foi', 'agora')); }
+$('grava-toque').onclick = marcarVerso;
+$('grava-desfaz').onclick = () => { G.t.pop(); uiGravacao(); };
+$('grava-cancelar').onclick = () => { fecharGravacao(); uiScroll(); };
 
 // modo palco: a tela não apaga enquanto o app está aberto (o sistema solta ao sair do app; pega de novo ao voltar)
 let wake = null;
