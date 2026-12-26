@@ -1041,15 +1041,15 @@ document.addEventListener('paste', e => {
 $('find-lyr').onclick = () => { const s = song(ctx.songId);
   window.open(searchUrl(s), 'busca-letra'); };
 function applyFs() { document.documentElement.style.setProperty('--fs', db.fs + 'px'); }
-$('fs-minus').onclick = () => { db.fs = Math.max(16, db.fs - 2); applyFs(); save(); };
-$('fs-plus').onclick = () => { db.fs = Math.min(72, db.fs + 2); applyFs(); save(); };
+$('fs-minus').onclick = () => { db.fs = Math.max(16, db.fs - 2); applyFs(); save(); if (T.on) centraliza(); };
+$('fs-plus').onclick = () => { db.fs = Math.min(72, db.fs + 2); applyFs(); save(); if (T.on) centraliza(); };
 
 // deslizar para trocar de música
 let tx = null, ty = null;
 $('v-read').addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
 $('v-read').addEventListener('touchend', e => { if (tx === null) return;
   const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
-  if (Math.abs(dx) > 120 && Math.abs(dx) > Math.abs(dy) * 2) step(dx < 0 ? 1 : -1); tx = null; });
+  if (Math.abs(dx) > 120 && Math.abs(dx) > Math.abs(dy) * 2 && !G) step(dx < 0 ? 1 : -1); tx = null; });
 
 // rolagem automática
 let scrolling = false, raf = null, last = 0, acc = 0;
@@ -1078,7 +1078,7 @@ document.querySelector('.brand .logo').addEventListener('click', () => { const a
 // ---------- letra no tempo da música ----------
 // song.tempo = { t: [segundo em que começa cada verso não vazio], dur, p?: [[verso, segundo]], vel? }.
 // p = trechos instrumentais (♪ depois do verso, a partir do segundo). vel = velocidade em % (100 = a da gravação).
-const T = { on: false, pos: 0, base: 0, i: -2, raf: 0, solto: 0 }; // solto: até quando não puxar a tela (dedo rolando)
+const T = { on: false, pos: 0, base: 0, i: -2, raf: 0, dedo: false, puxar: false }; // dedo: tocando a tela agora; puxar: centralizar assim que soltar
 const versos = s => (s && s.lyrics || '').split('\n').filter(l => l.trim());
 // se a letra foi editada e o número de versos mudou, os tempos não valem mais
 const temTempo = s => !!(s && s.tempo && s.tempo.t && s.tempo.t.length && s.tempo.t.length === versos(s).length);
@@ -1107,31 +1107,42 @@ function renderLetra(s) {
   el.innerHTML = h;
 }
 const elMarco = k => k < 0 ? null : $('lyrics').querySelector('i' in T.marcos[k] ? `.ln[data-i="${T.marcos[k].i}"]` : `.ln-nota[data-m="${T.marcos[k].m}"]`);
-function destaca(k, pula) {
+function destaca(k) {
   if (k === T.i) return; T.i = k;
   const at = elMarco(k), vi = [...$('lyrics').querySelectorAll('.ln, .ln-nota')], ia = vi.indexOf(at);
   vi.forEach((e, x) => { e.classList.toggle('foi', x < ia); e.classList.toggle('agora', x === ia); });
-  if (at && (pula || performance.now() > T.solto)) at.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (at) centraliza();
+}
+// mudou o verso: puxa a tela até ele, mesmo que alguém tenha rolado a página
+function centraliza() {
+  if (T.dedo) { T.puxar = true; return; } // com o dedo na tela o navegador ignora; puxa ao soltar
+  T.puxar = false;
+  const at = elMarco(T.i); if (!at) return;
+  at.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  // se o embalo da rolagem atrapalhou, puxa de novo
+  clearTimeout(T.conf); T.conf = setTimeout(() => { if (!T.on || T.dedo || elMarco(T.i) !== at) return;
+    const r = at.getBoundingClientRect(); if (Math.abs(r.top + r.height / 2 - innerHeight / 2) > innerHeight * .15) at.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 700);
 }
 function passoTempo() {
   if (!T.on) return;
+  const s = song(ctx.songId); if (!temTempo(s)) { pararTempo(); return; } // mudou pela sincronização no meio
   T.pos = (performance.now() - T.base) / 1000 * vel();
   let k = -1; while (k + 1 < T.marcos.length && T.marcos[k + 1].t <= T.pos) k++;
   destaca(k);
   const seg = Math.floor(T.pos); if (seg !== T.seg) { T.seg = seg; uiTempo(); }
-  const s = song(ctx.songId), fim = Math.max(s.tempo.dur || 0, s.tempo.t[s.tempo.t.length - 1] + 8);
+  const fim = Math.max(s.tempo.dur || 0, s.tempo.t[s.tempo.t.length - 1] + 8);
   if (T.pos > fim) { pararTempo(); return uiTempo(); }
   T.raf = requestAnimationFrame(passoTempo);
 }
-function tocarTempo(de, pula) {
-  cancelAnimationFrame(T.raf); T.on = true; T.pos = de; T.base = performance.now() - de * 1000 / vel(); T.i = -2; T.solto = 0;
+function tocarTempo(de) {
+  cancelAnimationFrame(T.raf); T.on = true; T.pos = de; T.base = performance.now() - de * 1000 / vel(); T.i = -2; T.seg = -1;
   $('lyrics').classList.add('tempo-on'); uiTempo(); passoTempo();
 }
 function pausarTempo() { T.on = false; cancelAnimationFrame(T.raf); uiTempo(); }
 function pararTempo() { T.on = false; cancelAnimationFrame(T.raf); T.pos = 0; T.i = -2; $('lyrics').classList.remove('tempo-on'); }
 function mudaVelocidade(d) { const s = song(ctx.songId);
   const v = Math.min(150, Math.max(50, velPct() + d)); if (dev) s.tempo.vel = v; else T.vel = v; // só o desenvolvedor salva
-  T.base = performance.now() - T.pos * 1000 / vel(); if (dev) save(); toast(`velocidade ${v}%`); uiTempo(); }
+  T.base = performance.now() - T.pos * 1000 / vel(); if (dev) save(); document.querySelectorAll('.toast').forEach(x => x.remove()); toast(`velocidade ${v}%`); uiTempo(); }
 function uiTempo() {
   $('scroll-btn').textContent = T.on ? '⏸ ' + mmss(T.pos) : T.pos ? '▶ ' + mmss(T.pos) : '▶ Tocar';
   $('scroll-btn').classList.toggle('on', T.on);
@@ -1145,8 +1156,9 @@ $('lyrics').addEventListener('click', e => {
   const l = e.target.closest('.ln, .ln-nota'); if (!l) return;
   if (G) return marcarVerso();
   const s = song(ctx.songId); if (temTempo(s)) tocarTempo('m' in l.dataset ? T.marcos[+l.dataset.m].t : s.tempo.t[+l.dataset.i]); });
-// rolou com o dedo: não puxa a tela de volta por alguns segundos
-['touchmove', 'wheel'].forEach(ev => $('v-read').addEventListener(ev, () => { T.solto = performance.now() + 4000; }, { passive: true }));
+$('v-read').addEventListener('touchstart', () => { T.dedo = true; }, { passive: true });
+['touchend', 'touchcancel'].forEach(ev => window.addEventListener(ev, e => { if (e.touches.length) return; T.dedo = false;
+  if (T.puxar) setTimeout(() => { if (T.on && T.puxar) centraliza(); }, 120); }, { passive: true }));
 
 // gravar o tempo: começa junto com o VS e toca na tela a cada verso
 let G = null;
