@@ -1023,7 +1023,7 @@ function pasteIntoCurrent(text) {
   }
   const lyr = stripHeader(text, s);
   if (lyr.length < 20) { toast('O texto está muito curto. Copie a letra inteira.'); return true; }
-  s.lyrics = lyr; save(); toast('Letra salva!');
+  levaTempo(s, lyr); s.lyrics = lyr; save(); toast('Letra salva!');
   openSong(ctx.list, ctx.pos, ctx.setId, false);
   return true;
 }
@@ -1082,6 +1082,28 @@ const T = { on: false, pos: 0, base: 0, i: -2, raf: 0, dedo: false, puxar: false
 const versos = s => (s && s.lyrics || '').split('\n').filter(l => l.trim());
 // se a letra foi editada e o número de versos mudou, os tempos não valem mais
 const temTempo = s => !!(s && s.tempo && s.tempo.t && s.tempo.t.length && s.tempo.t.length === versos(s).length);
+// editou a letra: leva os tempos junto. Versos iguais mantêm o tempo; os novos entram no meio dos vizinhos.
+function levaTempo(s, nova) {
+  if (!temTempo(s)) { if (s.tempo && s.lyrics !== nova) delete s.tempo; return; }
+  const lim = l => norm(l).replace(/[^a-z0-9]+/g, ' ').trim();
+  const A = versos(s).map(lim), B = versos({ lyrics: nova }).map(lim), n = A.length, m = B.length, t = s.tempo.t;
+  if (!m) { delete s.tempo; return; }
+  const C = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) C[i][j] = A[i] === B[j] ? C[i + 1][j + 1] + 1 : Math.max(C[i + 1][j], C[i][j + 1]);
+  if (C[0][0] < Math.min(n, m) * .4) { delete s.tempo; return; } // letra trocada por outra
+  const de = Array(m).fill(-1); // verso novo -> verso antigo
+  for (let i = 0, j = 0; i < n && j < m;) if (A[i] === B[j]) de[j++] = i++; else if (C[i + 1][j] >= C[i][j + 1]) i++; else j++;
+  // trecho corrigido com o mesmo número de versos: é o mesmo verso com outra escrita
+  for (let j = 0; j < m; j++) if (de[j] < 0) { let e = j; while (e < m && de[e] < 0) e++;
+    const a = j ? de[j - 1] : -1, b = e < m ? de[e] : n; if (b - a - 1 === e - j) for (let k = j; k < e; k++) de[k] = a + 1 + k - j; j = e; }
+  const x = de.map(i => i < 0 ? null : t[i]);
+  for (let j = 0; j < m; j++) if (x[j] === null) { let e = j; while (e < m && x[e] === null) e++;
+    const a = j ? x[j - 1] : null, b = e < m ? x[e] : null, q = e - j;
+    for (let k = j; k < e; k++) x[k] = Math.round((a === null ? Math.max(0, b - Math.min(3, b / (q + 1)) * (e - k)) : b === null ? a + (k - j + 1) * 3 : a + (b - a) * (k - j + 1) / (q + 1)) * 10) / 10;
+    j = e; }
+  if (s.tempo.p) s.tempo.p = s.tempo.p.map(([i, seg]) => [de.indexOf(i), seg]).filter(([i, seg]) => i >= 0 && seg > x[i] && (i + 1 >= m || x[i + 1] > seg));
+  s.tempo.t = x; s.tempo.dur = Math.max(s.tempo.dur || 0, x[m - 1] + 4);
+}
 const velPct = () => T.vel || song(ctx.songId).tempo.vel || 100; // T.vel: ajuste só desta vez, não salva
 const vel = () => velPct() / 100;
 const mmss = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
@@ -1220,7 +1242,7 @@ function cleanLyrics(t) { return t.replace(/\r/g, '').replace(/[ \t]+$/gm, '').r
 $('edit-save').onclick = () => {
   const title = $('f-title').value.trim(), lyrics = cleanLyrics($('f-lyrics').value), artist = $('f-artist').value.trim();
   if (!title) return toast('Coloque o nome da música.');
-  if (editingSong) { Object.assign(song(editingSong), { title, artist, lyrics }); }
+  if (editingSong) { const s = song(editingSong); levaTempo(s, lyrics); Object.assign(s, { title, artist, lyrics }); }
   else db.songs.push({ id: uid(), title, artist, lyrics });
   save(); toast(lyrics ? 'Salvo!' : 'Salvo (ainda sem letra)');
   if (editingSong && ctx.songId === editingSong) openSong(ctx.list, ctx.pos, ctx.setId, false);
