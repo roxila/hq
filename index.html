@@ -242,6 +242,10 @@
   .readbar button:hover:not(:disabled) { background: var(--panel2); }
   .readbar #prev, .readbar #next { background: var(--panel2); }
   .readbar .on { background: var(--accent) !important; color: var(--accent-ink); }
+  /* play no centro, sempre em destaque e com largura fixa (não anda quando o tempo muda) */
+  .readbar #prev, .readbar #next { width: 128px; }
+  .readbar #scroll-btn, .readbar #scroll-btn:hover { background: var(--accent); color: var(--accent-ink); }
+  .readbar #scroll-btn { width: 132px; padding: 0 6px; font-size: 18px; font-weight: 800; border-radius: 999px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   /* tela do setlist */
   .sv-head { padding: 22px 16px 20px; margin: 0 0 22px; border-radius: 20px; background:
@@ -498,9 +502,9 @@
     /* todos os botões sempre numa linha só (dividem a largura), para o "Próxima" nunca cair para fora da tela */
     .readbar button { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; font-size: 15px; }
     .readbar #prev, .readbar #next { font-size: 0; flex-grow: 1.3; }
-    .readbar #scroll-btn { flex: 0 0 auto; padding: 0 8px; }
-    .readbar #prev::before { content: '◀'; font-size: 16px; }
-    .readbar #next::before { content: '▶'; font-size: 16px; }
+    .readbar #scroll-btn { flex: 0 0 104px; width: 104px; padding: 0 4px; font-size: 16px; }
+    .readbar #prev::before { content: '‹'; font-size: 28px; line-height: 1; }
+    .readbar #next::before { content: '›'; font-size: 28px; line-height: 1; }
     .sv-name { font-size: 30px; }
   }
 
@@ -631,13 +635,13 @@
   </main>
   <div class="readbar">
     <div class="read-next hidden" id="read-next"></div>
-    <button id="prev">◀ Anterior</button>
-    <button id="fs-minus">A−</button>
-    <button id="fs-plus">A+</button>
+    <button id="prev" aria-label="Música anterior">‹ Anterior</button>
+    <button id="speed-minus" class="hidden" aria-label="Mais devagar">−</button>
+    <button id="fs-minus" aria-label="Diminuir a letra">A−</button>
     <button id="scroll-btn">▶ Rolar</button>
-    <button id="speed-minus" class="hidden">−</button>
-    <button id="speed-plus" class="hidden">+</button>
-    <button id="next">Próxima ▶</button>
+    <button id="fs-plus" aria-label="Aumentar a letra">A+</button>
+    <button id="speed-plus" class="hidden" aria-label="Mais rápido">+</button>
+    <button id="next" aria-label="Próxima música">Próxima ›</button>
   </div>
   <div id="grava-bar" class="hidden">
     <div id="grava-msg"></div>
