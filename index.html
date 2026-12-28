@@ -493,7 +493,7 @@
     color: var(--note); font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
   .se-cueitem .se-cue { width: 100%; font: inherit; font-size: 14px; font-weight: 700; padding: 6px 10px; color: var(--note);
     border: 2px dashed var(--note); background: transparent; }
-  .sv-actions { display: flex; justify-content: center; margin: -8px 0 18px; }
+  .sv-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: -8px 0 18px; }
 
   /* ---------- folha para imprimir ---------- */
   #print-sheet { display: none; }
@@ -660,7 +660,7 @@
       <div class="sv-sub" id="sv-sub"></div>
       <div class="sv-date" id="sv-date"></div>
     </div>
-    <div class="sv-actions"><button class="ghost" id="sv-print">🖨️ Imprimir folha</button></div>
+    <div class="sv-actions"><button class="ghost" id="sv-print">🖨️ Imprimir folha</button><button class="ghost" id="sv-cifras"></button></div>
     <div id="sv-blocks"></div>
   </main>
 </section>
@@ -700,6 +700,29 @@
 </div>
 
 <!-- MODO PREENCHER LETRAS -->
+<section id="v-fila" class="hidden">
+  <header>
+    <button class="ghost" id="fila-back">← Sair</button>
+    <h1>Pôr cifras</h1>
+    <span class="hint" id="fila-count"></span>
+  </header>
+  <main>
+    <div id="fila-box">
+      <div class="fill-song"><div class="sub" id="fila-nome"></div><div class="fill-title" id="fila-title"></div><div class="sub" id="fila-artist"></div></div>
+      <div class="fill-steps">
+        <button id="fila-abrir" class="primary big">🎸 Abrir no Cifra Club</button>
+        <p class="hint">Na página que abrir, confira se é a música certa e clique no favorito <b>🎸 Copiar cifra</b>. A cifra vem sozinha para cá e a próxima música abre na mesma aba: é só conferir e clicar de novo.</p>
+        <button id="fila-buscar" class="ghost" style="min-height:36px;padding:4px;text-decoration:underline">Abriu a música errada? Buscar no site</button>
+        <button id="fila-bm" class="ghost" style="min-height:36px;padding:4px;text-decoration:underline">⭐ Instalar o favorito "Copiar cifra" (uma vez só)</button>
+        <div class="row" style="justify-content:space-between"><button id="fila-pular">Pular esta ⏭</button><button id="fila-colar">📋 Colar (sem o favorito)</button></div>
+        <div id="fila-manual" class="hidden"><textarea id="fila-texto" placeholder="Cole a cifra inteira aqui…"></textarea><button class="primary big" id="fila-ok">Salvar e ir para a próxima</button></div>
+      </div>
+    </div>
+    <div id="fila-fim" class="nolyr hidden">🎉 Acabou a fila!<p class="hint" id="fila-fim-msg"></p><button class="primary" id="fila-sair">Voltar</button></div>
+    <div id="fila-ultima" class="fill-last hidden"><div><b>Salva:</b> <span id="fila-ult-nome"></span></div><div class="fill-prev" id="fila-ult-res"></div><button id="fila-ver">👁 Ver</button> <button id="fila-desfaz">↩ Desfazer</button></div>
+  </main>
+</section>
+
 <section id="v-fill" class="hidden">
   <header>
     <button class="ghost" id="fill-back">← Sair</button>
@@ -754,6 +777,7 @@
       <button class="item" id="m-import">📂 Restaurar backup</button>
       <button class="item" id="m-seed">🎵 Recolocar repertório inicial (só o que faltar)</button>
       <button class="item" id="m-check">🩺 Verificar letras</button>
+      <button class="item" id="m-cifras">🎸 Pôr cifras em todas as músicas</button>
     </div>
     <div id="check-report" class="check hidden"></div>
     <div class="bm-box" id="sync-box">
@@ -789,7 +813,7 @@
         <li>Na página da música, clique em <b>📋 Copiar letra</b> na barra. Depois volte ao app e toque em <b>Colar</b>.</li>
       </ol>
       <a id="bm-link" class="bm-link" href="#">📋 Copiar letra</a>
-      <p class="hint" style="margin-top:14px">Este é para as <b>cifras</b>: na página da música no cifraclub.com.br, copia a cifra. Depois, na música aqui no HQ, toque em <b>🎸 Cifras</b> e em <b>Colar cifra</b>.</p>
+      <p class="hint" style="margin-top:14px">Este é para as <b>cifras</b>: na página da música no cifraclub.com.br, manda a cifra direto para o HQ, na música que você abriu por aqui (em <b>🎸 Pôr cifras</b> do setlist ou em <b>🔎 Buscar cifra</b> da música). Se a página não foi aberta pelo HQ, ele só copia, e você cola na música.</p>
       <a id="bm-cifra" class="bm-link" href="#">🎸 Copiar cifra</a>
     </div>
     <input type="file" id="import-file" class="hidden">
@@ -827,7 +851,7 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 function applyTheme() { document.documentElement.dataset.theme = db.theme; }
 
 // ---------- navegação ----------
-const views = ['v-home', 'v-read', 'v-edit', 'v-set', 'v-menu', 'v-fill', 'v-setview'];
+const views = ['v-home', 'v-read', 'v-edit', 'v-set', 'v-menu', 'v-fill', 'v-setview', 'v-fila'];
 function show(v, push = true) {
   views.forEach(x => $(x).classList.toggle('hidden', x !== v));
   const el = $(v); el.classList.remove('view-in'); void el.offsetWidth; el.classList.add('view-in');
@@ -1233,19 +1257,83 @@ function levaCifra(s, nova) {
   const r = encaixaCifra(itens, nova);
   if (r.igual < .3) delete s.cifra; else Object.assign(c, { v: r.v, x: r.x, f: r.f });
 }
-function colaCifra(id, text) {
-  const s = song(id); if (!s || !text || !text.trim()) return false;
-  const c = leCifra(text);
-  if (!c.itens.some(i => i.so || i.ac.length)) { toast('Não achei acordes nesse texto. Copie a cifra inteira.'); return false; }
+// lê a cifra copiada: { erro } ou { perguntas: [o que confirmar antes], salva() -> resumo }
+function preparaCifra(id, text) {
+  const s = song(id); if (!s || !text || !text.trim()) return { erro: 'Nada para colar.' };
+  const c = leCifra(text), perguntas = [];
+  if (!c.itens.some(i => i.so || i.ac.length)) return { erro: 'Não achei acordes nesse texto. Copie a cifra inteira.' };
   const a = chave(c.titulo), b = chave(s.title.replace(/\(.*?\)/g, ''));
-  if (a && b && !a.includes(b) && !confirm(`A cifra copiada é de "${c.titulo}", mas esta música é "${s.title}".\n\nUsar mesmo assim?`)) return false;
-  if (temCifra(s) && !confirm('Esta música já tem cifra. Trocar pela nova?')) return false;
-  const semLetra = !s.lyrics; if (semLetra) { if (c.letra.length < 20) { toast('O texto está muito curto. Copie a cifra inteira.'); return false; } delete s.tempo; s.lyrics = c.letra; }
-  const r = encaixaCifra(c.itens, s.lyrics);
-  if (!semLetra && s.lyrics !== '(Instrumental)' && r.igual < .5 && !confirm('A letra dessa cifra está bem diferente da letra de vocês, e muitos acordes podem ficar fora do lugar.\n\nUsar mesmo assim?')) return false;
-  aplicaCifra(s, c, r); ligaCifra(true); save(); openSong(ctx.list, ctx.pos, ctx.setId, false);
-  toast(r.f.length || r.perdidos ? 'Cifra salva! Confira os versos marcados.' : 'Cifra salva!'); return true;
+  if (a && b && !a.includes(b)) perguntas.push(`A cifra copiada é de "${c.titulo}", mas a música no HQ é "${s.title}".`);
+  if (temCifra(s)) perguntas.push('Esta música já tem cifra. Ela será trocada.');
+  const semLetra = !s.lyrics; if (semLetra && c.letra.length < 20) return { erro: 'O texto está muito curto. Copie a cifra inteira.' };
+  const letra = semLetra ? c.letra : s.lyrics, r = encaixaCifra(c.itens, letra);
+  if (!semLetra && letra !== '(Instrumental)' && r.igual < .5) perguntas.push('A letra dessa cifra está bem diferente da letra de vocês, e muitos acordes podem ficar fora do lugar.');
+  return { perguntas, salva() { if (semLetra) { delete s.tempo; s.lyrics = letra; } aplicaCifra(s, c, r); save();
+    const n = r.v.flat().length + r.x.reduce((q, x) => q + x[2].split(' ').length, 0);
+    return `${n} acordes${r.f.length ? ` · ${r.f.length} verso${r.f.length > 1 ? 's' : ''} a conferir` : ''}`; } };
 }
+function colaCifra(id, text) {
+  const r = preparaCifra(id, text); if (r.erro) { toast(r.erro); return false; }
+  if (r.perguntas.length && !confirm(r.perguntas.join('\n\n') + '\n\nUsar mesmo assim?')) return false;
+  const m = r.salva(); ligaCifra(true); openSong(ctx.list, ctx.pos, ctx.setId, false); toast('Cifra salva! ' + m); return true;
+}
+// ---------- cifras: página do Cifra Club ligada ao HQ ----------
+// O HQ abre a página da música; a pessoa confere e clica no favorito, que manda a cifra de volta para cá.
+const SITES_CIFRA = ['https://www.cifraclub.com.br', 'https://cifraclub.com.br', 'https://m.cifraclub.com.br'];
+let esperaCifra = null, abaCifra = null, fila = null; // fila: { ids, i, nome, salvas: [{ id, antes, resumo }] }
+const slug = t => norm(t).replace(/['’`´]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+function urlCifra(s, busca) {
+  const art = (s.artist || '').replace(/\s*\(.*\)\s*$/, ''), tit = s.title.replace(/\s*\((?:feat|ft|with|ao vivo|live|remaster)[^)]*\)/gi, '').replace(/\s+-\s+.*$/, '');
+  return busca || !slug(art) || !slug(tit) ? 'https://www.cifraclub.com.br/?q=' + encodeURIComponent((tit.replace(/\(.*?\)/g, '') + ' ' + art).replace(/\s+/g, ' ').trim())
+    : `https://www.cifraclub.com.br/${slug(art)}/${slug(tit)}/`;
+}
+function abreCifra(id, busca) { esperaCifra = id; abaCifra = window.open(urlCifra(song(id), busca), 'busca-cifra'); }
+window.addEventListener('message', e => {
+  if (!SITES_CIFRA.includes(e.origin) || !e.source || !e.data || e.data.hq !== 'cifra' || typeof e.data.txt !== 'string' || e.data.txt.length > 2e5) return;
+  const resp = o => e.source.postMessage(Object.assign({ hq: 'cifra' }, o), e.origin), s = song(esperaCifra);
+  if (!s) return resp({ msg: 'Abra a música no HQ e toque em Buscar cifra.' });
+  const r = preparaCifra(s.id, e.data.txt); if (r.erro) return resp({ msg: r.erro });
+  if (r.perguntas.length && !e.data.sim) return resp({ pergunta: r.perguntas.join('\n\n') + '\n\nUsar mesmo assim?' });
+  const antes = s.cifra && JSON.parse(JSON.stringify(s.cifra)), semLetra = !s.lyrics, m = r.salva();
+  if (!fila || fila.ids[fila.i] !== s.id) { // veio da tela da música
+    ligaCifra(true); if (ctx.songId === s.id && !$('v-read').classList.contains('hidden')) openSong(ctx.list, ctx.pos, ctx.setId, false);
+    return resp({ ok: true, msg: `✔ Cifra salva em "${s.title}" (${m}). Pode voltar ao HQ.` }); }
+  const prox = filaSalvou(s, antes, semLetra, m);
+  resp({ ok: true, msg: `✔ ${s.title}: ${m}. ` + (prox ? `Próxima: ${prox.title}` : 'Acabou a fila! 🎉 Volte ao HQ.'), prox: prox && urlCifra(prox) });
+});
+const semCifra = ids => [...new Set(ids)].filter(id => { const s = song(id); return s && !temCifra(s) && s.lyrics !== '(Instrumental)'; });
+function abreFila(ids, nome) {
+  ids = semCifra(ids); if (!ids.length) return toast('Todas já têm cifra! 🎉');
+  fila = { ids, i: 0, nome, salvas: [] }; uiFila(); show('v-fila');
+}
+function uiFila() {
+  const s = fila && song(fila.ids[fila.i]), u = fila && fila.salvas[fila.salvas.length - 1]; if (!fila) return;
+  $('fila-count').textContent = s ? `${fila.i + 1} de ${fila.ids.length}` : ''; $('fila-nome').textContent = fila.nome;
+  $('fila-box').classList.toggle('hidden', !s); $('fila-fim').classList.toggle('hidden', !!s);
+  if (s) { esperaCifra = s.id; $('fila-title').textContent = s.title; $('fila-artist').textContent = s.artist || ''; }
+  else { esperaCifra = null; const p = semCifra(fila.ids).length; $('fila-fim-msg').textContent = `${fila.salvas.length} música${fila.salvas.length === 1 ? '' : 's'} com cifra nova.${p ? ` ${p} ficaram sem cifra (puladas).` : ''}`; }
+  $('fila-ultima').classList.toggle('hidden', !u); if (u) { $('fila-ult-nome').textContent = song(u.id) ? song(u.id).title : ''; $('fila-ult-res').textContent = u.resumo; }
+  $('fila-manual').classList.add('hidden');
+}
+function filaSalvou(s, antes, semLetra, resumo) { fila.salvas.push({ id: s.id, antes, semLetra, resumo, i: fila.i }); fila.i++; uiFila(); return song(fila.ids[fila.i]) || null; }
+$('fila-abrir').onclick = () => abreCifra(fila.ids[fila.i]);
+$('fila-buscar').onclick = () => abreCifra(fila.ids[fila.i], true);
+$('fila-pular').onclick = () => { fila.i++; uiFila(); const s = song(fila.ids[fila.i]); if (s && abaCifra && !abaCifra.closed) abaCifra.location.href = urlCifra(s); };
+$('fila-bm').onclick = () => { $('btn-menu').click(); setTimeout(() => $('bm-cifra').scrollIntoView({ block: 'center' }), 50); };
+$('fila-desfaz').onclick = () => { const u = fila.salvas.pop(), s = u && song(u.id); if (s) { if (u.antes) s.cifra = u.antes; else delete s.cifra; if (u.semLetra) { s.lyrics = ''; delete s.tempo; } save(); fila.i = u.i; } uiFila(); };
+$('fila-ver').onclick = () => { const u = fila.salvas[fila.salvas.length - 1]; ligaCifra(true); openSong([{ id: u.id }], 0, null); };
+function filaCola(t) {
+  if (!t || !ehCifra(t)) return toast('O que está copiado não é uma cifra.');
+  const s = song(fila.ids[fila.i]), r = preparaCifra(s.id, t); if (r.erro) return toast(r.erro);
+  if (r.perguntas.length && !confirm(r.perguntas.join('\n\n') + '\n\nUsar mesmo assim?')) return;
+  const antes = s.cifra, semLetra = !s.lyrics; filaSalvou(s, antes, semLetra, r.salva()); toast('Cifra salva!');
+}
+$('fila-colar').onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch (e) { $('fila-manual').classList.remove('hidden'); $('fila-texto').value = ''; return $('fila-texto').focus(); } filaCola(t); };
+$('fila-ok').onclick = () => filaCola($('fila-texto').value);
+$('fila-back').onclick = $('fila-sair').onclick = back;
+window.addEventListener('popstate', e => { if (e.state && e.state.v === 'v-fila') uiFila(); });
+document.addEventListener('paste', e => { if ($('v-fila').classList.contains('hidden') || !fila || !song(fila.ids[fila.i]) || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  const t = e.clipboardData && e.clipboardData.getData('text'); if (t) { e.preventDefault(); filaCola(t); } });
 // tom
 const SUST = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], BEM = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const nota12 = t => ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 })[t[0]] + (t[1] === '#' ? 1 : t[1] === 'b' ? -1 : 0);
@@ -1299,7 +1387,7 @@ $('cifra-btn').onclick = () => { ligaCifra(!cifraOn); uiCifra(); if (T.on) centr
 const tom = d => { const c = song(ctx.songId).cifra; let n = (c.tr || 0) + d; if (n > 6) n -= 12; if (n < -5) n += 12; c.tr = n; save(); uiCifra(); if (T.on) centraliza(); };
 $('tom-menos').onclick = () => tom(-1); $('tom-mais').onclick = () => tom(1);
 $('cifra-mais').onclick = () => { uiCifra.abre = !uiCifra.abre; uiCifra(); };
-$('cifra-busca').onclick = () => { const s = song(ctx.songId); window.open('https://www.cifraclub.com.br/?q=' + encodeURIComponent((s.title.replace(/\(.*?\)/g, '') + ' ' + (s.artist || '')).trim()), 'busca-cifra'); };
+$('cifra-busca').onclick = () => abreCifra(ctx.songId, true);
 const colarManual = () => { $('cifra-manual').classList.remove('hidden'); $('cifra-texto').value = ''; $('cifra-texto').focus(); };
 $('cifra-colar').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { return colarManual(); }
   if (!t || !ehCifra(t)) { toast('O que está copiado não é uma cifra. Copie a cifra ou cole aqui.'); return colarManual(); } colaCifra(ctx.songId, t); };
@@ -1526,6 +1614,8 @@ function openSetView(id, push = true) {
   $('sv-h').textContent = st.name; $('sv-name').textContent = st.name; $('sv-sub').textContent = st.sub || '';
   $('sv-date').textContent = st.date ? '📅 ' + fmtDate(st.date) : '';
   $('v-setview').style.setProperty('--chip', st.color || COLORS[0]);
+  const faltam = semCifra(setSongs(st).map(x => x.id)).length;
+  $('sv-cifras').textContent = `🎸 Pôr cifras (${faltam})`; $('sv-cifras').classList.toggle('hidden', !faltam);
   let n = 0;
   $('sv-blocks').innerHTML = st.blocks.map((b, bi) => `<div class="sv-block" style="--chip:${blockColor(st, bi)}">
       ${b.name ? `<div class="chip">${esc(b.name)}</div>` : st.blocks.length > 1 ? '<div class="sv-fora">fora de bloco</div>' : ''}
@@ -1611,6 +1701,7 @@ function buildPrintSheet(st) {
   el.classList.remove('measure');
   el.innerHTML = pages.map((p, i) => `<div class="ps-page">${head(i === 0)}${p.join('')}</div>`).join('');
 }
+$('sv-cifras').onclick = () => { const st = db.sets.find(x => x.id === viewSet); if (st) abreFila(setSongs(st).map(x => x.id), st.name + (st.date ? ' · ' + fmtDate(st.date, true) : '')); };
 $('sv-print').onclick = async () => {
   const st = db.sets.find(x => x.id === viewSet); if (!st) return;
   // espera as letras de mão carregarem antes de medir (sem internet, imprime com a letra padrão)
@@ -1773,6 +1864,7 @@ function migrate() {
 }
 
 // ---------- menu / backup ----------
+$('m-cifras').onclick = () => abreFila([...db.songs].sort((a, b) => sortKey(a.title).localeCompare(sortKey(b.title), 'pt-BR')).map(s => s.id), 'Todas as músicas');
 $('btn-menu').onclick = () => { $('m-info').textContent = `${db.songs.length} música(s), ${db.sets.length} setlist(s) salvos.`; show('v-menu'); };
 $('menu-back').onclick = back;
 $('m-theme').onclick = () => { db.theme = db.theme === 'dark' ? 'light' : 'dark'; applyTheme(); save(); };
@@ -1906,7 +1998,7 @@ function addSeed() {
 }
 // favorito "Copiar letra": vira um link javascript: para arrastar à barra de favoritos
 if (window.COPIAR_LETRA) $('bm-link').href = 'javascript:(' + encodeURIComponent(String(window.COPIAR_LETRA)) + ')()';
-if (window.COPIAR_CIFRA) $('bm-cifra').href = 'javascript:(' + encodeURIComponent(String(window.COPIAR_CIFRA)) + ')()';
+if (window.COPIAR_CIFRA) $('bm-cifra').href = 'javascript:(' + encodeURIComponent(String(window.COPIAR_CIFRA)) + `)(${JSON.stringify(location.origin).replace(/"/g, "'")})`;
 $('bm-cifra').onclick = e => { e.preventDefault(); toast('Arraste este botão para a barra de favoritos.'); };
 $('bm-link').onclick = e => { e.preventDefault(); toast('Arraste este botão para a barra de favoritos.'); };
 $('fill-bm').onclick = () => { $('btn-menu').click(); setTimeout(() => $('bm-box').scrollIntoView({ behavior: 'smooth' }), 50); };

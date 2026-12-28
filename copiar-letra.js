@@ -36,7 +36,8 @@ window.COPIAR_LETRA = function () {
 };
 
 // Código do favorito "🎸 Copiar cifra" (usado na página da música no cifraclub.com.br).
-window.COPIAR_CIFRA = function () {
+// Se a página foi aberta pelo HQ, manda a cifra direto para ele (e vai para a próxima da fila). Senão, copia.
+window.COPIAR_CIFRA = function (hq) {
   function aviso(msg, cor) {
     var d = document.createElement('div');
     d.textContent = msg;
@@ -44,11 +45,16 @@ window.COPIAR_CIFRA = function () {
       'background:' + cor + ';color:#fff;font:600 18px system-ui,sans-serif;padding:14px 22px;border-radius:12px;' +
       'box-shadow:0 6px 24px rgba(0,0,0,.35)';
     document.body.appendChild(d);
-    setTimeout(function () { d.remove(); }, 2600);
+    setTimeout(function () { d.remove(); }, 3500);
   }
   if (!/cifraclub\.com\.br/.test(location.hostname)) { alert('Abra a página da música no cifraclub.com.br e clique de novo.'); return; }
   var pre = document.querySelector('pre');
-  if (!pre || !pre.querySelector('b')) { aviso('Não achei a cifra nesta página. Abra a música.', '#c0392b'); return; }
+  if (!pre || !pre.querySelector('b')) {
+    var p = location.pathname.split('/').filter(Boolean); // endereço que não existe: procura a música
+    if (p.length === 2) { aviso('Não achei a cifra aqui. Abrindo a busca…', '#b7791f'); setTimeout(function () { location.href = '/?q=' + encodeURIComponent((p[1] + ' ' + p[0]).replace(/-/g, ' ')); }, 900); }
+    else aviso('Abra a música certa na lista e clique no favorito de novo.', '#b7791f');
+    return;
+  }
   var tudo = document.body.innerText;
   var tom = tudo.match(/Tom:?\s*([A-G][#b]?m?)(?![A-Za-zà-ú])/), capo = tudo.match(/capotraste[^\d\n]{0,12}(\d+)/i);
   var txt = '[cifraclub.com.br] ' + document.title.replace(/\s*[-|]\s*Cifra Club.*$/i, '').trim() +
@@ -59,6 +65,23 @@ window.COPIAR_CIFRA = function () {
     t.select(); var foi = document.execCommand('copy'); t.remove();
     if (foi) ok(); else aviso('Não consegui copiar. Selecione a cifra e copie com Ctrl+C.', '#c0392b');
   }
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, plano_b);
-  else plano_b();
+  function copia() {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, plano_b);
+    else plano_b();
+  }
+  var w = window.opener, respondeu = false;
+  if (!hq || !w || w.closed) return copia();
+  if (window.__hqOuve) window.removeEventListener('message', window.__hqOuve);
+  function manda(sim) { w.postMessage({ hq: 'cifra', txt: txt, sim: sim }, hq); }
+  window.__hqOuve = function (e) {
+    if (e.origin !== hq || !e.data || e.data.hq !== 'cifra') return;
+    respondeu = true;
+    if (e.data.pergunta) { if (confirm(e.data.pergunta)) manda(true); else aviso('Nada foi salvo.', '#b7791f'); return; }
+    window.removeEventListener('message', window.__hqOuve);
+    aviso(e.data.msg, e.data.ok ? '#1e8e3e' : '#c0392b');
+    if (e.data.prox) setTimeout(function () { location.href = e.data.prox; }, 1300);
+  };
+  window.addEventListener('message', window.__hqOuve);
+  manda(false);
+  setTimeout(function () { if (!respondeu) { window.removeEventListener('message', window.__hqOuve); copia(); } }, 1000);
 };
