@@ -453,6 +453,10 @@
   .cifra-on .ln-ac { display: block; font-size: .7em; line-height: 1.5; margin-bottom: .5em; color: var(--accent); font-weight: 800; }
   .ln-ac b { margin-right: .9em; display: inline-block; } .ln-ac i { color: var(--muted); font-weight: 500; margin-right: .7em; }
   .cifra-on .ln.conf { border-left: 3px dashed var(--accent); padding-left: 8px; }
+  .fav-box { border: 1px dashed var(--accent); border-radius: 14px; padding: 14px 16px; margin: 0 0 14px; font-size: 15px; line-height: 1.5; }
+  .fav-box .bm-link { margin: 10px 0; }
+  .fav-ok .fav-box { display: none; } /* já usou o favorito neste navegador */
+  @media (hover: none) { .fav-box, #fila-bm { display: none; } } /* celular e tablet não têm barra de favoritos */
   #cifra-tools { margin: 0 0 14px; }
   #cifra-tools .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
   #cifra-tools button { font-size: 14px; min-height: 40px; flex: 0 0 auto; }
@@ -594,7 +598,8 @@
           <button class="ghost so-cifra" id="cifra-mais">Trocar cifra</button>
         </div>
         <div id="cifra-por" class="hidden">
-          <div class="row"><button class="ghost" id="cifra-busca">🔎 Buscar cifra</button><button class="ghost" id="cifra-colar">📋 Colar cifra</button><button class="ghost danger so-cifra" id="cifra-tirar">Tirar cifra</button></div>
+          <div class="fav-box"><b>Primeira vez neste computador?</b> Arraste este botão até a barra de favoritos do navegador:<br><a class="bm-link fav-cifra" href="#">🎸 Copiar cifra</a><br><span class="hint">Não vê a barra? No Chrome, aperte <b>Ctrl+Shift+B</b>. No Opera, ligue <b>Mostrar barra de favoritos</b> nas configurações. Depois, é nesse favorito que você clica na página do Cifra Club.</span></div>
+          <div class="row"><button class="primary" id="cifra-abrir">🎸 Abrir no Cifra Club</button><button class="ghost" id="cifra-busca">🔎 Buscar no site</button><button class="ghost" id="cifra-colar">📋 Colar cifra</button><button class="ghost danger so-cifra" id="cifra-tirar">Tirar cifra</button></div>
           <div id="cifra-manual" class="hidden"><textarea id="cifra-texto" placeholder="Cole a cifra inteira aqui (letra e acordes)…"></textarea><div class="row"><button class="primary" id="cifra-ok">Encaixar na letra</button></div></div>
         </div>
         <p class="hint hidden" id="cifra-aviso"></p>
@@ -710,10 +715,11 @@
     <div id="fila-box">
       <div class="fill-song"><div class="sub" id="fila-nome"></div><div class="fill-title" id="fila-title"></div><div class="sub" id="fila-artist"></div></div>
       <div class="fill-steps">
+        <div class="fav-box"><b>Primeira vez neste computador?</b> Arraste este botão até a barra de favoritos do navegador:<br><a class="bm-link fav-cifra" href="#">🎸 Copiar cifra</a><br><span class="hint">Não vê a barra? No Chrome, aperte <b>Ctrl+Shift+B</b>. No Opera, ligue <b>Mostrar barra de favoritos</b> nas configurações. Depois, é nesse favorito que você clica na página do Cifra Club.</span></div>
         <button id="fila-abrir" class="primary big">🎸 Abrir no Cifra Club</button>
         <p class="hint">Na página que abrir, confira se é a música certa e clique no favorito <b>🎸 Copiar cifra</b>. A cifra vem sozinha para cá e a próxima música abre na mesma aba: é só conferir e clicar de novo.</p>
         <button id="fila-buscar" class="ghost" style="min-height:36px;padding:4px;text-decoration:underline">Abriu a música errada? Buscar no site</button>
-        <button id="fila-bm" class="ghost" style="min-height:36px;padding:4px;text-decoration:underline">⭐ Instalar o favorito "Copiar cifra" (uma vez só)</button>
+        <button id="fila-bm" class="ghost" style="min-height:36px;padding:4px;text-decoration:underline">⭐ Cadê o botão "Copiar cifra"?</button>
         <div class="row" style="justify-content:space-between"><button id="fila-pular">Pular esta ⏭</button><button id="fila-colar">📋 Colar (sem o favorito)</button></div>
         <div id="fila-manual" class="hidden"><textarea id="fila-texto" placeholder="Cole a cifra inteira aqui…"></textarea><button class="primary big" id="fila-ok">Salvar e ir para a próxima</button></div>
       </div>
@@ -813,8 +819,8 @@
         <li>Na página da música, clique em <b>📋 Copiar letra</b> na barra. Depois volte ao app e toque em <b>Colar</b>.</li>
       </ol>
       <a id="bm-link" class="bm-link" href="#">📋 Copiar letra</a>
-      <p class="hint" style="margin-top:14px">Este é para as <b>cifras</b>: na página da música no cifraclub.com.br, manda a cifra direto para o HQ, na música que você abriu por aqui (em <b>🎸 Pôr cifras</b> do setlist ou em <b>🔎 Buscar cifra</b> da música). Se a página não foi aberta pelo HQ, ele só copia, e você cola na música.</p>
-      <a id="bm-cifra" class="bm-link" href="#">🎸 Copiar cifra</a>
+      <p class="hint" style="margin-top:14px">Este é para as <b>cifras</b>: na página da música no cifraclub.com.br, manda a cifra direto para o HQ, na música que você abriu por aqui (em <b>🎸 Pôr cifras</b> do setlist ou em <b>🎸 Cifras</b> da música). Se a página não foi aberta pelo HQ, ele só copia, e você cola na música.</p>
+      <a id="bm-cifra" class="bm-link fav-cifra" href="#">🎸 Copiar cifra</a>
     </div>
     <input type="file" id="import-file" class="hidden">
     <p class="hint" style="margin-top:20px">As letras ficam guardadas só neste tablet. Faça um backup de vez em quando e guarde o arquivo no Google Drive ou no computador. Se o app for desinstalado ou os dados do navegador forem limpos, é o backup que salva tudo.</p>
@@ -1280,6 +1286,7 @@ function colaCifra(id, text) {
 // ---------- cifras: página do Cifra Club ligada ao HQ ----------
 // O HQ abre a página da música; a pessoa confere e clica no favorito, que manda a cifra de volta para cá.
 const SITES_CIFRA = ['https://www.cifraclub.com.br', 'https://cifraclub.com.br', 'https://m.cifraclub.com.br'];
+if (localStorage.getItem('hq-fav') === '1') document.documentElement.classList.add('fav-ok');
 let esperaCifra = null, abaCifra = null, fila = null; // fila: { ids, i, nome, salvas: [{ id, antes, resumo }] }
 const slug = t => norm(t).replace(/['’`´]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 function urlCifra(s, busca) {
@@ -1290,8 +1297,9 @@ function urlCifra(s, busca) {
 function abreCifra(id, busca) { esperaCifra = id; abaCifra = window.open(urlCifra(song(id), busca), 'busca-cifra'); }
 window.addEventListener('message', e => {
   if (!SITES_CIFRA.includes(e.origin) || !e.source || !e.data || e.data.hq !== 'cifra' || typeof e.data.txt !== 'string' || e.data.txt.length > 2e5) return;
+  localStorage.setItem('hq-fav', '1'); document.documentElement.classList.add('fav-ok'); // o favorito está instalado: some a instrução
   const resp = o => e.source.postMessage(Object.assign({ hq: 'cifra' }, o), e.origin), s = song(esperaCifra);
-  if (!s) return resp({ msg: 'Abra a música no HQ e toque em Buscar cifra.' });
+  if (!s) return resp({ msg: 'Abra a música no HQ e toque em Abrir no Cifra Club.' });
   const r = preparaCifra(s.id, e.data.txt); if (r.erro) return resp({ msg: r.erro });
   if (r.perguntas.length && !e.data.sim) return resp({ pergunta: r.perguntas.join('\n\n') + '\n\nUsar mesmo assim?' });
   const antes = s.cifra && JSON.parse(JSON.stringify(s.cifra)), semLetra = !s.lyrics, m = r.salva();
@@ -1319,7 +1327,7 @@ function filaSalvou(s, antes, semLetra, resumo) { fila.salvas.push({ id: s.id, a
 $('fila-abrir').onclick = () => abreCifra(fila.ids[fila.i]);
 $('fila-buscar').onclick = () => abreCifra(fila.ids[fila.i], true);
 $('fila-pular').onclick = () => { fila.i++; uiFila(); const s = song(fila.ids[fila.i]); if (s && abaCifra && !abaCifra.closed) abaCifra.location.href = urlCifra(s); };
-$('fila-bm').onclick = () => { $('btn-menu').click(); setTimeout(() => $('bm-cifra').scrollIntoView({ block: 'center' }), 50); };
+$('fila-bm').onclick = () => { document.documentElement.classList.remove('fav-ok'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 $('fila-desfaz').onclick = () => { const u = fila.salvas.pop(), s = u && song(u.id); if (s) { if (u.antes) s.cifra = u.antes; else delete s.cifra; if (u.semLetra) { s.lyrics = ''; delete s.tempo; } save(); fila.i = u.i; } uiFila(); };
 $('fila-ver').onclick = () => { const u = fila.salvas[fila.salvas.length - 1]; ligaCifra(true); openSong([{ id: u.id }], 0, null); };
 function filaCola(t) {
@@ -1387,7 +1395,7 @@ $('cifra-btn').onclick = () => { ligaCifra(!cifraOn); uiCifra(); if (T.on) centr
 const tom = d => { const c = song(ctx.songId).cifra; let n = (c.tr || 0) + d; if (n > 6) n -= 12; if (n < -5) n += 12; c.tr = n; save(); uiCifra(); if (T.on) centraliza(); };
 $('tom-menos').onclick = () => tom(-1); $('tom-mais').onclick = () => tom(1);
 $('cifra-mais').onclick = () => { uiCifra.abre = !uiCifra.abre; uiCifra(); };
-$('cifra-busca').onclick = () => abreCifra(ctx.songId, true);
+$('cifra-abrir').onclick = () => abreCifra(ctx.songId); $('cifra-busca').onclick = () => abreCifra(ctx.songId, true);
 const colarManual = () => { $('cifra-manual').classList.remove('hidden'); $('cifra-texto').value = ''; $('cifra-texto').focus(); };
 $('cifra-colar').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { return colarManual(); }
   if (!t || !ehCifra(t)) { toast('O que está copiado não é uma cifra. Copie a cifra ou cole aqui.'); return colarManual(); } colaCifra(ctx.songId, t); };
@@ -1998,8 +2006,8 @@ function addSeed() {
 }
 // favorito "Copiar letra": vira um link javascript: para arrastar à barra de favoritos
 if (window.COPIAR_LETRA) $('bm-link').href = 'javascript:(' + encodeURIComponent(String(window.COPIAR_LETRA)) + ')()';
-if (window.COPIAR_CIFRA) $('bm-cifra').href = 'javascript:(' + encodeURIComponent(String(window.COPIAR_CIFRA)) + `)(${JSON.stringify(location.origin).replace(/"/g, "'")})`;
-$('bm-cifra').onclick = e => { e.preventDefault(); toast('Arraste este botão para a barra de favoritos.'); };
+if (window.COPIAR_CIFRA) document.querySelectorAll('.fav-cifra').forEach(a => a.href = 'javascript:(' + encodeURIComponent(String(window.COPIAR_CIFRA)) + `)(${JSON.stringify(location.origin).replace(/"/g, "'")})`);
+document.querySelectorAll('.fav-cifra').forEach(a => a.onclick = e => { e.preventDefault(); toast('Não clique aqui: arraste este botão até a barra de favoritos.'); });
 $('bm-link').onclick = e => { e.preventDefault(); toast('Arraste este botão para a barra de favoritos.'); };
 $('fill-bm').onclick = () => { $('btn-menu').click(); setTimeout(() => $('bm-box').scrollIntoView({ behavior: 'smooth' }), 50); };
 $('m-seed').onclick =() => { const n = addSeed(); toast(n ? `${n} música(s) adicionada(s)` : 'Nada faltando — tudo já está na lista.'); };
