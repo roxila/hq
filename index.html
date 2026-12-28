@@ -464,6 +464,12 @@
   #cifra-tools .tom { display: inline-flex; align-items: center; } #cifra-tools .tom.hidden { display: none; }
   #cifra-tom { font-weight: 800; font-size: 15px; min-width: 7.6em; text-align: center; white-space: nowrap; } /* largura fixa: o + não sai do lugar */
   #cifra-capo:empty { display: none; }
+  #cifra-tools #cifra-btn { border: 1.5px solid var(--line); border-radius: 999px; padding: 6px 16px; font-weight: 700; }
+  #cifra-tools #cifra-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 800; }
+  #cifra-tools .tom { border: 1.5px solid var(--accent); border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  #cifra-tools .tom button { font-size: 22px; font-weight: 800; padding: 0 14px; }
+  #cifra-tools #cifra-tom { font-size: 19px; color: var(--accent); }
+  #cifra-tools #cifra-capo { font-weight: 700; font-size: 15px; }
   #grava-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--panel); border-top: 2px solid var(--accent);
     padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); text-align: center; }
   #grava-bar .row { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
@@ -1364,8 +1370,9 @@ const linhasSo = (c, j) => c.x.filter(x => x[0] === j).map(x => `<div class="ln-
 function uiCifra() {
   const s = song(ctx.songId); if (!s) return; const tem = temCifra(s), c = s.cifra;
   $('cifra-tools').classList.remove('hidden');
-  $('cifra-btn').textContent = cifraOn ? '🎸 Cifras: ligadas' : '🎸 Cifras'; $('cifra-btn').setAttribute('aria-pressed', cifraOn);
+  $('cifra-btn').textContent = cifraOn ? '🎸 Cifras ligadas ✓' : '🎸 Cifras'; $('cifra-btn').setAttribute('aria-pressed', cifraOn);
   document.querySelectorAll('#cifra-tools .so-cifra').forEach(e => e.classList.toggle('hidden', !cifraOn || !tem));
+  if (!dev) $('cifra-mais').classList.add('hidden'); // "Trocar cifra" guardado: por enquanto só no modo desenvolvedor
   $('cifra-por').classList.toggle('hidden', !cifraOn || (tem && !uiCifra.abre)); $('cifra-manual').classList.add('hidden');
   $('lyrics').classList.toggle('cifra-on', cifraOn && tem);
   const av = $('cifra-aviso'); av.classList.toggle('hidden', !cifraOn || (tem && !c.f.length));
