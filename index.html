@@ -861,7 +861,7 @@ const views = ['v-home', 'v-read', 'v-edit', 'v-set', 'v-menu', 'v-fill', 'v-set
 function show(v, push = true) {
   views.forEach(x => $(x).classList.toggle('hidden', x !== v));
   const el = $(v); el.classList.remove('view-in'); void el.offsetWidth; el.classList.add('view-in');
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); if (v === 'v-read') folgaCifra(); // só dá para medir os acordes com a tela visível
   if (v !== 'v-read') { stopScroll(); pararTempo(); fecharGravacao(); }
   keepAwake(); // modo palco: tela sempre ligada com o app aberto
   if (push) history.pushState({ v }, '');
@@ -1380,7 +1380,7 @@ function uiCifra() {
 }
 // acorde mais largo que a palavra não abre buraco no verso: passa por cima do texto seguinte, se não encostar no próximo acorde nem na borda
 function folgaCifra() {
-  if (!$('lyrics').classList.contains('cifra-on')) return;
+  if (!$('lyrics').classList.contains('cifra-on') || !$('lyrics').offsetParent) return;
   const bs = [...$('lyrics').querySelectorAll('.pal b')]; bs.forEach(b => b.classList.add('solto'));
   const lim = $('lyrics').getBoundingClientRect().right, R = document.createRange();
   for (let volta = 0; volta < 8; volta++) { // ajustar um acorde empurra os seguintes: repete até ninguém encostar
