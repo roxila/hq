@@ -56,7 +56,8 @@ window.COPIAR_CIFRA = function () {
   function ok() { aviso('✔ Cifra copiada! Volte à música no HQ e toque em Colar cifra.', '#1e8e3e'); }
   function plano_b() {
     var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t);
-    t.select(); document.execCommand('copy'); t.remove(); ok();
+    t.select(); var foi = document.execCommand('copy'); t.remove();
+    if (foi) ok(); else aviso('Não consegui copiar. Selecione a cifra e copie com Ctrl+C.', '#c0392b');
   }
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, plano_b);
   else plano_b();
