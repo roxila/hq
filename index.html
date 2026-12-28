@@ -235,17 +235,20 @@
   #read-artist { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: var(--accent); margin: 4px 0 22px; }
   #lyrics { line-height: 1.6; font-weight: 500; }
   /* --vv-gap: quanto da parte de baixo da página está escondido pelo navegador/barra do Android (calculado no JS) */
-  .readbar { left: 50%; right: auto; bottom: calc(16px + env(safe-area-inset-bottom) + var(--vv-gap, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
+  .readbar { left: 50%; right: auto; bottom: calc(24px + env(safe-area-inset-bottom) + var(--vv-gap, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
     border: 1px solid var(--line); border-radius: 18px; padding: 8px; gap: 6px;
     background: color-mix(in srgb, var(--panel) 88%, transparent); box-shadow: var(--shadow); }
   .readbar button { background: transparent; font-weight: 700; min-height: 48px; border-radius: 12px; }
   .readbar button:hover:not(:disabled) { background: var(--panel2); }
   .readbar #prev, .readbar #next { background: var(--panel2); }
   .readbar .on { background: var(--accent) !important; color: var(--accent-ink); }
-  /* play no centro, sempre em destaque e com largura fixa (não anda quando o tempo muda) */
+  /* play redondo no centro, maior que a barra (sobra em cima e embaixo) */
+  .readbar { align-items: center; }
   .readbar #prev, .readbar #next { width: 128px; }
   .readbar #scroll-btn, .readbar #scroll-btn:hover { background: var(--accent); color: var(--accent-ink); }
-  .readbar #scroll-btn { width: 132px; padding: 0 6px; font-size: 18px; font-weight: 800; border-radius: 999px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .readbar #scroll-btn { flex: none; width: 92px; height: 92px; margin: -22px 4px; padding: 0; border-radius: 50%; border: 5px solid var(--bg); display: grid; place-items: center; box-shadow: var(--shadow); }
+  #scroll-btn svg { width: 40px; height: 40px; fill: currentColor; }
+  #scroll-btn.on .ic-play, #scroll-btn:not(.on) .ic-pausa { display: none; }
 
   /* tela do setlist */
   .sv-head { padding: 22px 16px 20px; margin: 0 0 22px; border-radius: 20px; background:
@@ -378,7 +381,8 @@
   .rp-num { display: flex; align-items: baseline; gap: 1px; padding: 4px 12px; color: var(--text); }
   .rp-num b { font-size: 24px; font-weight: 900; line-height: 1.1; }
   .rp-num small { font-size: 14px; color: var(--muted); font-weight: 700; }
-  .read-next { flex-basis: 100%; text-align: center; font-size: 14px; color: var(--muted); padding: 2px 8px 4px; }
+  .read-next { position: absolute; left: 50%; bottom: calc(100% + 20px); transform: translateX(-50%); width: max-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    text-align: center; font-size: 14px; color: var(--muted); padding: 5px 14px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
   .read-next b { color: var(--text); }
   .rn-block { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #fff;
     background: var(--chip, var(--accent)); padding: 2px 7px; border-radius: 5px; margin-left: 4px; }
@@ -502,7 +506,7 @@
     /* todos os botões sempre numa linha só (dividem a largura), para o "Próxima" nunca cair para fora da tela */
     .readbar button { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; font-size: 15px; }
     .readbar #prev, .readbar #next { font-size: 0; flex-grow: 1.3; }
-    .readbar #scroll-btn { flex: 0 0 104px; width: 104px; padding: 0 4px; font-size: 16px; }
+    .readbar #scroll-btn { flex: none; width: 86px; height: 86px; margin: -19px 2px; }
     .readbar #prev::before { content: '‹'; font-size: 28px; line-height: 1; }
     .readbar #next::before { content: '›'; font-size: 28px; line-height: 1; }
     .sv-name { font-size: 30px; }
@@ -638,7 +642,7 @@
     <button id="prev" aria-label="Música anterior">‹ Anterior</button>
     <button id="speed-minus" class="hidden" aria-label="Mais devagar">−</button>
     <button id="fs-minus" aria-label="Diminuir a letra">A−</button>
-    <button id="scroll-btn">▶ Rolar</button>
+    <button id="scroll-btn" aria-label="Tocar"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.2v15.6a1 1 0 0 0 1.5.9l12.6-7.8a1 1 0 0 0 0-1.8L8.5 3.3A1 1 0 0 0 7 4.2z"/></svg><svg class="ic-pausa" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.2"/><rect x="14" y="4" width="5" height="16" rx="1.2"/></svg></button>
     <button id="fs-plus" aria-label="Aumentar a letra">A+</button>
     <button id="speed-plus" class="hidden" aria-label="Mais rápido">+</button>
     <button id="next" aria-label="Próxima música">Próxima ›</button>
@@ -1143,12 +1147,11 @@ function tick(t) { if (!scrolling) return; if (last) { acc += (t - last) / 1000 
 function startScroll() { scrolling = true; last = 0; acc = 0; raf = requestAnimationFrame(tick); uiScroll(); }
 function stopScroll() { scrolling = false; cancelAnimationFrame(raf); uiScroll(); }
 function uiScroll() { if (temTempo(song(ctx.songId))) return uiTempo();
-  $('scroll-btn').textContent = scrolling ? `⏸ ${db.speed}` : '▶ Rolar';
-  $('scroll-btn').classList.toggle('on', scrolling);
+  $('scroll-btn').classList.toggle('on', scrolling); $('scroll-btn').setAttribute('aria-label', scrolling ? 'Pausar' : 'Rolar');
   $('speed-minus').classList.toggle('hidden', !scrolling); $('speed-plus').classList.toggle('hidden', !scrolling); }
 $('scroll-btn').onclick = () => temTempo(song(ctx.songId)) ? (T.on ? pausarTempo() : tocarTempo(T.pos)) : scrolling ? stopScroll() : startScroll();
-$('speed-minus').onclick = () => { if (T.on) return mudaVelocidade(-1); db.speed = Math.max(5, db.speed - 5); save(); uiScroll(); };
-$('speed-plus').onclick = () => { if (T.on) return mudaVelocidade(1); db.speed = Math.min(200, db.speed + 5); save(); uiScroll(); };
+$('speed-minus').onclick = () => { if (T.on) return mudaVelocidade(-1); db.speed = Math.max(5, db.speed - 5); save(); uiScroll(); document.querySelectorAll('.toast').forEach(e => e.remove()); toast(`rolagem ${db.speed}`); };
+$('speed-plus').onclick = () => { if (T.on) return mudaVelocidade(1); db.speed = Math.min(200, db.speed + 5); save(); uiScroll(); document.querySelectorAll('.toast').forEach(e => e.remove()); toast(`rolagem ${db.speed}`); };
 $('lyrics').onclick = () => { if (scrolling) stopScroll(); };
 
 // ---------- modo desenvolvedor (só neste aparelho) ----------
@@ -1190,7 +1193,6 @@ function levaTempo(s, nova) {
 }
 const velPct = () => T.vel || song(ctx.songId).tempo.vel || 100; // T.vel: ajuste só desta vez, não salva
 const vel = () => velPct() / 100;
-const mmss = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
 // ---------- cifras ----------
 // song.cifra = { v: por verso não vazio [[posição, 'Am'], …], x: linhas só de acordes [[antes do verso, 'Intro', 'F C']], f: versos a conferir, tom, capo, tr }
 // Os acordes ficam FORA da letra: a letra, os tempos, a busca e a impressão não mudam.
@@ -1498,9 +1500,9 @@ function mudaVelocidade(d) { const s = song(ctx.songId);
   const v = Math.min(150, Math.max(50, velPct() + d)); if (dev) s.tempo.vel = v; else T.vel = v; // só o desenvolvedor salva
   T.base = performance.now() - T.pos * 1000 / vel(); if (dev) save(); document.querySelectorAll('.toast').forEach(x => x.remove()); toast(`velocidade ${v}%`); uiTempo(); }
 function uiTempo() {
-  $('scroll-btn').textContent = T.on ? '⏸ ' + mmss(T.pos) : T.pos ? '▶ ' + mmss(T.pos) : '▶ Tocar';
-  $('scroll-btn').classList.toggle('on', T.on);
-  $('speed-minus').classList.toggle('hidden', !T.on); $('speed-plus').classList.toggle('hidden', !T.on);
+  $('scroll-btn').classList.toggle('on', T.on); $('scroll-btn').setAttribute('aria-label', T.on ? 'Pausar' : 'Tocar');
+  // velocidade escondida: só no modo desenvolvedor (música sem tempo gravado ainda usa, na rolagem comum)
+  $('speed-minus').classList.toggle('hidden', !T.on || !dev); $('speed-plus').classList.toggle('hidden', !T.on || !dev);
   const v = song(ctx.songId).tempo.vel || 100;
   $('tempo-ajuste').classList.toggle('hidden', v === 100); $('tempo-ajuste').textContent = `velocidade ${v}% · voltar a 100%`;
 }
