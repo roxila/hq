@@ -444,6 +444,21 @@
   #lyrics.gravando .ln.agora { opacity: 1; font-weight: 800; color: var(--accent); }
   #tempo-tools { margin: 0 0 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   #tempo-tools button { font-size: 14px; min-height: 40px; }
+  /* cifras: com o botão desligado, a letra fica exatamente como antes */
+  .ln-ac { display: none; }
+  .cifra-on .ln { line-height: 1.3; margin-bottom: .3em; }
+  .pal, .seg { display: inline-block; max-width: 100%; overflow-wrap: anywhere; } /* palavra inteira na mesma linha, salvo se for maior que a tela */
+  .pal b { display: block; font-size: .64em; line-height: 1.2; padding-right: .5em; color: var(--accent); font-weight: 800; }
+  .pal b.solto { width: 0; padding: 0; white-space: nowrap; }
+  .cifra-on .ln-ac { display: block; font-size: .7em; line-height: 1.5; margin-bottom: .5em; color: var(--accent); font-weight: 800; }
+  .ln-ac b { margin-right: .9em; display: inline-block; } .ln-ac i { color: var(--muted); font-weight: 500; margin-right: .7em; }
+  .cifra-on .ln.conf { border-left: 3px dashed var(--accent); padding-left: 8px; }
+  #cifra-tools { margin: 0 0 14px; }
+  #cifra-tools .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
+  #cifra-tools button { font-size: 14px; min-height: 40px; flex: 0 0 auto; }
+  #cifra-tools textarea { width: 100%; min-height: 120px; font: 14px/1.4 monospace; white-space: pre; }
+  #cifra-tools .tom { display: inline-flex; align-items: center; } #cifra-tools .tom.hidden { display: none; }
+  #cifra-tom { font-weight: 800; font-size: 15px; }
   #grava-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--panel); border-top: 2px solid var(--accent);
     padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); text-align: center; }
   #grava-bar .row { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
@@ -571,6 +586,18 @@
       <div class="link-from hidden" id="link-from"></div>
       <div class="read-note hidden" id="read-note"></div>
       <div id="tempo-tools" class="hidden"><button class="ghost" id="tempo-gravar">⏱ Gravar o tempo</button><button class="ghost hidden" id="tempo-ajuste"></button></div>
+      <div id="cifra-tools" class="hidden">
+        <div class="row">
+          <button class="ghost" id="cifra-btn" aria-pressed="false">🎸 Cifras</button>
+          <span class="so-cifra tom"><button class="ghost" id="tom-menos" aria-label="Baixar o tom">−</button><span id="cifra-tom"></span><button class="ghost" id="tom-mais" aria-label="Subir o tom">+</button></span>
+          <button class="ghost so-cifra" id="cifra-mais">Trocar cifra</button>
+        </div>
+        <div id="cifra-por" class="hidden">
+          <div class="row"><button class="ghost" id="cifra-busca">🔎 Buscar cifra</button><button class="ghost" id="cifra-colar">📋 Colar cifra</button><button class="ghost danger so-cifra" id="cifra-tirar">Tirar cifra</button></div>
+          <div id="cifra-manual" class="hidden"><textarea id="cifra-texto" placeholder="Cole a cifra inteira aqui (letra e acordes)…"></textarea><div class="row"><button class="primary" id="cifra-ok">Encaixar na letra</button></div></div>
+        </div>
+        <p class="hint hidden" id="cifra-aviso"></p>
+      </div>
       <div id="lyrics"></div>
       <div class="blk-band link hidden" id="link-to"></div>
       <div class="blk-band end hidden" id="blk-end"></div>
@@ -761,6 +788,8 @@
         <li>Na página da música, clique em <b>📋 Copiar letra</b> na barra. Depois volte ao app e toque em <b>Colar</b>.</li>
       </ol>
       <a id="bm-link" class="bm-link" href="#">📋 Copiar letra</a>
+      <p class="hint" style="margin-top:14px">Este é para as <b>cifras</b>: na página da música no cifraclub.com.br, copia a cifra. Depois, na música aqui no HQ, toque em <b>🎸 Cifras</b> e em <b>Colar cifra</b>.</p>
+      <a id="bm-cifra" class="bm-link" href="#">🎸 Copiar cifra</a>
     </div>
     <input type="file" id="import-file" class="hidden">
     <p class="hint" style="margin-top:20px">As letras ficam guardadas só neste tablet. Faça um backup de vez em quando e guarde o arquivo no Google Drive ou no computador. Se o app for desinstalado ou os dados do navegador forem limpos, é o backup que salva tudo.</p>
@@ -1020,6 +1049,7 @@ $('read-edit').onclick = () => openSongEditor(ctx.songId);
 // cola a letra copiada direto na música aberta (sem passar pelo editor)
 function pasteIntoCurrent(text) {
   const s = song(ctx.songId); if (!s || !text || !text.trim()) return false;
+  if (ehCifra(text)) { colaCifra(s.id, text); return true; }
   const m = text.match(/^\s*\[letras\.mus\.br\] ?([^\r\n]*)\r?\n/);
   if (m) {
     text = text.slice(m[0].length);
@@ -1030,7 +1060,7 @@ function pasteIntoCurrent(text) {
   }
   const lyr = stripHeader(text, s);
   if (lyr.length < 20) { toast('O texto está muito curto. Copie a letra inteira.'); return true; }
-  levaTempo(s, lyr); s.lyrics = lyr; save(); toast('Letra salva!');
+  levaTempo(s, lyr); levaCifra(s, lyr); s.lyrics = lyr; save(); toast('Letra salva!');
   openSong(ctx.list, ctx.pos, ctx.setId, false);
   return true;
 }
@@ -1041,13 +1071,13 @@ $('paste-lyr').onclick = async () => {
 // Ctrl+V na tela de uma música sem letra = salva a letra
 document.addEventListener('paste', e => {
   if ($('v-read').classList.contains('hidden') || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-  const s = song(ctx.songId); if (!s || s.lyrics) return;
-  const t = e.clipboardData && e.clipboardData.getData('text');
+  const s = song(ctx.songId), t = e.clipboardData && e.clipboardData.getData('text');
+  if (!s || (s.lyrics && !(t && ehCifra(t)))) return;
   if (t && t.trim()) { e.preventDefault(); pasteIntoCurrent(t); }
 });
 $('find-lyr').onclick = () => { const s = song(ctx.songId);
   window.open(searchUrl(s), 'busca-letra'); };
-function applyFs() { document.documentElement.style.setProperty('--fs', db.fs + 'px'); }
+function applyFs() { document.documentElement.style.setProperty('--fs', db.fs + 'px'); folgaCifra(); }
 $('fs-minus').onclick = () => { db.fs = Math.max(16, db.fs - 2); applyFs(); save(); if (T.on) centraliza(); };
 $('fs-plus').onclick = () => { db.fs = Math.min(72, db.fs + 2); applyFs(); save(); if (T.on) centraliza(); };
 
@@ -1114,13 +1144,174 @@ function levaTempo(s, nova) {
 const velPct = () => T.vel || song(ctx.songId).tempo.vel || 100; // T.vel: ajuste só desta vez, não salva
 const vel = () => velPct() / 100;
 const mmss = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+// ---------- cifras ----------
+// song.cifra = { v: por verso não vazio [[posição, 'Am'], …], x: linhas só de acordes [[antes do verso, 'Intro', 'F C']], f: versos a conferir, tom, capo, tr }
+// Os acordes ficam FORA da letra: a letra, os tempos, a busca e a impressão não mudam.
+let cifraOn = localStorage.getItem('hq-cifras') === '1';
+const RE_ACORDE = /^[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|º|°|ø|\+|-|#|b|\d+|\([^()\s]*\))*(?:\/(?:[A-G][#b]?|[#b]?\d+[+-]?))*$/;
+const RE_TAB = /^\s*[A-Ga-g]?[#b]?\s*\|?[-\dhpbr/\\~x()]*-{3}|\|[-\dhpbr/\\~x()]{4,}/;
+const RE_CC = /^\s*\[cifraclub\.com\.br\] ?([^\r\n]*)\r?\n/;
+const semInv = t => t.replace(/[\u200b-\u200d\u2060\ufeff]/g, '').replace(/\u00a0/g, ' '); // o site põe caracteres invisíveis nas linhas
+const temCifra = s => !!(s && s.cifra && Array.isArray(s.cifra.v) && s.cifra.v.length === versos(s).length);
+const chave = w => norm(w).replace(/[^a-z0-9]/g, '');
+// linha só de acordes -> { ac: [[coluna, acorde]], rot }; outra coisa -> null
+function linhaAcordes(l) {
+  let rot = ''; l = l.replace(/^\s*\[([^\]]*)\]/, (m, r) => { rot = r.trim(); return ' '.repeat(m.length); });
+  const ac = [];
+  for (const m of l.matchAll(/\S+/g)) {
+    let t = m[0], c = m.index; const p = t.match(/^\(+/); if (p && !/^\([^()]*\)$/.test(t)) { t = t.slice(p[0].length); c += p[0].length; } else if (p) { t = t.slice(1, -1); c++; }
+    if ((t.match(/\)/g) || []).length > (t.match(/\(/g) || []).length) t = t.replace(/\)+$/, '');
+    t = t.replace(/[,*|]+$/, '');
+    if (!t || /^(?:[()|:%.,\/-]+|\d+x|x\d+|n\.?c\.?)$/i.test(t)) continue;
+    if (!RE_ACORDE.test(t)) return null;
+    ac.push([c, t]);
+  }
+  return ac.length ? { ac, rot } : null;
+}
+const ehCifra = t => RE_CC.test(t = semInv(t)) || t.split('\n').filter(l => linhaAcordes(l.replace(/\r/g, ''))).length >= 4;
+// texto do site -> { titulo, tom, capo, itens: [{ txt, ac } | { so, rot }], letra }
+function leCifra(text) {
+  text = semInv(text); let titulo = '', tom = '', capo = 0; const m = text.match(RE_CC);
+  if (m) { text = text.slice(m[0].length); const p = m[1].split(' | '); titulo = p[0].trim(); p.slice(1).forEach(x => { const a = x.match(/^tom (\S+)/), b = x.match(/^capo (\d+)/); if (a) tom = a[1]; if (b) capo = +b[1]; }); }
+  else { const a = text.match(/^\s*tom:?\s*([A-G][#b]?m?)(?![a-zà-ú])/im), b = text.match(/capotraste[^\d\n]{0,12}(\d+)/i); if (a) tom = a[1]; if (b) capo = +b[1]; }
+  if (!RE_ACORDE.test(tom)) tom = '';
+  const L = text.replace(/\r/g, '').replace(/\t/g, '    ').split('\n').map(l => l.replace(/\s+$/, '')), itens = [], letra = []; let rot = '';
+  const rotulo = l => (l.match(/^\s*\[([^\]]*)\]\s*$/) || [])[1];
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i]; if (!l.trim()) { letra.push(''); continue; }
+    if (RE_TAB.test(l)) continue;
+    if (rotulo(l) !== undefined) { rot = rotulo(l).trim(); continue; }
+    const c = linhaAcordes(l), px = L[i + 1] || '';
+    if (!c) { itens.push({ txt: l, ac: [] }); letra.push(l.trim()); rot = ''; continue; }
+    if (px.trim() && !RE_TAB.test(px) && rotulo(px) === undefined && !linhaAcordes(px)) { itens.push({ txt: px, ac: c.ac }); letra.push(px.trim()); rot = ''; i++; }
+    else { itens.push({ so: c.ac.map(a => a[1]).join(' '), rot: c.rot || rot }); rot = ''; }
+  }
+  return { titulo, tom, capo, itens, letra: cleanLyrics(letra.join('\n')) };
+}
+// põe os acordes na letra da banda, palavra por palavra (a letra do site é descartada)
+function encaixaCifra(itens, letra) {
+  const V = versos({ lyrics: letra }), P = [], Q = [], v = V.map(() => []), x = [], f = [];
+  V.forEach((l, j) => { for (const m of l.matchAll(/\S+/g)) P.push({ j, ini: m.index, fim: m.index + m[0].length, k: chave(m[0]) }); });
+  itens.forEach((it, a) => { if (it.txt) for (const m of it.txt.matchAll(/\S+/g)) Q.push({ a, ini: m.index, fim: m.index + m[0].length, k: chave(m[0]) }); });
+  const n = Q.length, m = P.length, W = m + 1, S = new Float32Array((n + 1) * W), M = new Float32Array((n + 1) * W).fill(-1), par = new Int32Array(n).fill(-1);
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) { const c = i * W + j, d = c - W - 1; let b = Math.max(S[c - W], S[c - 1]);
+    if (Q[i - 1].k && Q[i - 1].k === P[j - 1].k) { M[c] = Math.max(S[d] + 1, M[d] >= 0 ? M[d] + 1.5 : 0); if (M[c] > b) b = M[c]; } S[c] = b; }
+  for (let i = n, j = m, seg = false; i && j;) { const c = i * W + j, d = c - W - 1;
+    if (seg || (M[c] >= 0 && M[c] === S[c])) { par[i - 1] = j - 1; seg = M[d] >= 0 && M[c] === M[d] + 1.5; i--; j--; } else if (S[c] === S[c - W]) i--; else j--; }
+  const doItem = itens.map(() => []); Q.forEach((q, i) => doItem[q.a].push(i));
+  // poucas palavras iguais no verso = coincidência, não é o mesmo verso
+  doItem.forEach(ws => { if (ws.length && ws.filter(i => par[i] >= 0).length / ws.length < .34) ws.forEach(i => par[i] = -1); });
+  const casou = V.map(() => false); par.forEach(p => { if (p >= 0) casou[P[p].j] = true; });
+  const ult = V.map(() => -1), pri = V.map(() => -1); P.forEach((p, i) => { if (pri[p.j] < 0) pri[p.j] = i; ult[p.j] = i; });
+  let perdidos = 0;
+  itens.forEach((it, a) => { const ws = doItem[a];
+    if (it.so) { let j = V.length; for (let b = a + 1; b < itens.length && j === V.length; b++) for (const i of doItem[b]) if (par[i] >= 0) { j = P[par[i]].j; break; } x.push([j, it.rot || '', it.so]); return; }
+    if (it.f) { const w = ws.find(i => par[i] >= 0); if (w !== undefined) f.push(P[par[w]].j); }
+    for (const [col, nome] of it.ac || []) {
+      let k = ws.findIndex(i => Q[i].fim > col); const fim = k < 0; if (fim) k = ws.length - 1;
+      let alvo = -1, passa = 0; // palavra da banda onde o acorde cai
+      for (let d = 0; d < ws.length && alvo < 0; d++) for (const y of [k - d, k + d]) if (y >= 0 && y < ws.length && par[ws[y]] >= 0) { const j = P[par[ws[y]]].j; alvo = par[ws[y]] + k - y;
+        if (alvo < pri[j]) alvo = pri[j]; if (alvo > ult[j]) { alvo = ult[j]; passa = 1; } if (P[alvo].j !== j) alvo = ult[j]; break; }
+      if (alvo < 0) { perdidos++; continue; }
+      const p = P[alvo], q = Q[ws[k]];
+      if (fim || passa) v[p.j].push([alvo < ult[p.j] ? P[alvo + 1].ini : V[p.j].length, nome]);
+      else v[p.j].push([p.ini + Math.min(Math.max(0, col - q.ini), p.fim - p.ini - 1), nome]);
+    } });
+  // refrão repetido que o site não escreveu de novo: usa os acordes do verso igual
+  const txt = V.map(l => l.split(/\s+/).map(chave).filter(Boolean).join(' '));
+  V.forEach((l, j) => { if (casou[j]) return; const o = txt.findIndex((t, i) => casou[i] && t === txt[j] && V[i].length === l.length); if (o >= 0) v[j] = v[o].map(a => a.slice()); else if (txt[j]) f.push(j); });
+  v.forEach(a => a.sort((p, q) => p[0] - q[0]));
+  return { v, x, f: [...new Set(f)].sort((a, b) => a - b), perdidos, igual: V.length ? casou.filter(Boolean).length / V.length : 0 };
+}
+function aplicaCifra(s, c, r) { s.cifra = { v: r.v, x: r.x, f: r.f, tom: c.tom || '', capo: c.capo || 0, tr: 0 }; }
+// chamado quando a letra é editada: os acordes acompanham
+function levaCifra(s, nova) {
+  if (!s.cifra || s.lyrics === nova) return; if (!temCifra(s)) { delete s.cifra; return; }
+  const c = s.cifra, itens = [], V = versos(s), so = j => c.x.filter(x => x[0] === j).forEach(x => itens.push({ so: x[2], rot: x[1] }));
+  V.forEach((l, j) => { so(j); itens.push({ txt: l, ac: c.v[j], f: c.f.includes(j) }); }); so(V.length);
+  const r = encaixaCifra(itens, nova);
+  if (r.igual < .3) delete s.cifra; else Object.assign(c, { v: r.v, x: r.x, f: r.f });
+}
+function colaCifra(id, text) {
+  const s = song(id); if (!s || !text || !text.trim()) return false;
+  const c = leCifra(text);
+  if (!c.itens.some(i => i.so || i.ac.length)) { toast('Não achei acordes nesse texto. Copie a cifra inteira.'); return false; }
+  const a = chave(c.titulo), b = chave(s.title.replace(/\(.*?\)/g, ''));
+  if (a && b && !a.includes(b) && !confirm(`A cifra copiada é de "${c.titulo}", mas esta música é "${s.title}".\n\nUsar mesmo assim?`)) return false;
+  if (temCifra(s) && !confirm('Esta música já tem cifra. Trocar pela nova?')) return false;
+  const semLetra = !s.lyrics; if (semLetra) { if (c.letra.length < 20) { toast('O texto está muito curto. Copie a cifra inteira.'); return false; } delete s.tempo; s.lyrics = c.letra; }
+  const r = encaixaCifra(c.itens, s.lyrics);
+  if (!semLetra && s.lyrics !== '(Instrumental)' && r.igual < .5 && !confirm('A letra dessa cifra está bem diferente da letra de vocês, e muitos acordes podem ficar fora do lugar.\n\nUsar mesmo assim?')) return false;
+  aplicaCifra(s, c, r); ligaCifra(true); save(); openSong(ctx.list, ctx.pos, ctx.setId, false);
+  toast(r.f.length || r.perdidos ? 'Cifra salva! Confira os versos marcados.' : 'Cifra salva!'); return true;
+}
+// tom
+const SUST = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], BEM = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const nota12 = t => ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 })[t[0]] + (t[1] === '#' ? 1 : t[1] === 'b' ? -1 : 0);
+const mudaTom = (a, n, bem) => n ? a.replace(/(^|\/)([A-G][#b]?)/g, (m, b, t) => b + (bem ? BEM : SUST)[(nota12(t) + n + 24) % 12]) : a;
+function tomDe(c) { const t = c.tom || (c.v.flat()[0] || [])[1] || ((c.x[0] || [])[2] || '').split(' ')[0] || 'C';
+  return { t, bem: (/^[A-G][#b]?m(?!aj)/.test(t) ? [0, 2, 3, 5, 7, 10] : [1, 3, 5, 8, 10]).includes((nota12(t) + (c.tr || 0) + 24) % 12) }; }
+function versoCifra(l, ac) {
+  if (!ac || !ac.length) return esc(l);
+  let h = '', k = 0; const b = a => `<b data-a="${esc(a)}"></b>`;
+  for (const m of l.matchAll(/\s+|\S+/g)) { const i = m.index, e = i + m[0].length;
+    if (!m[0].trim() || k >= ac.length || ac[k][0] >= e) { h += esc(m[0]); continue; }
+    let q = i; h += '<span class="pal">';
+    while (k < ac.length && ac[k][0] < e) { const p = Math.max(q, ac[k][0]), px = k + 1 < ac.length && ac[k + 1][0] < e ? Math.max(p, ac[k + 1][0]) : e;
+      if (p > q) h += esc(l.slice(q, p)); h += px > p ? `<span class="seg">${b(ac[k][1])}${esc(l.slice(p, px))}</span>` : `<span class="seg vz">${b(ac[k][1])}&nbsp;</span>`; q = px; k++; }
+    h += '</span>'; }
+  if (k < ac.length) h += '<span class="pal">' + ac.slice(k).map(a => `<span class="seg vz">${b(a[1])}&nbsp;</span>`).join('') + '</span>';
+  return h;
+}
+const linhasSo = (c, j) => c.x.filter(x => x[0] === j).map(x => `<div class="ln-ac">${x[1] ? `<i>${esc(x[1])}</i>` : ''}${x[2].split(' ').map(a => `<b data-a="${esc(a)}"></b>`).join('')}</div>`).join('');
+function uiCifra() {
+  const s = song(ctx.songId); if (!s) return; const tem = temCifra(s), c = s.cifra;
+  $('cifra-tools').classList.remove('hidden');
+  $('cifra-btn').textContent = cifraOn ? '🎸 Cifras: ligadas' : '🎸 Cifras'; $('cifra-btn').setAttribute('aria-pressed', cifraOn);
+  document.querySelectorAll('#cifra-tools .so-cifra').forEach(e => e.classList.toggle('hidden', !cifraOn || !tem));
+  $('cifra-por').classList.toggle('hidden', !cifraOn || (tem && !uiCifra.abre)); $('cifra-manual').classList.add('hidden');
+  $('lyrics').classList.toggle('cifra-on', cifraOn && tem);
+  const av = $('cifra-aviso'); av.classList.toggle('hidden', !cifraOn || (tem && !c.f.length));
+  av.textContent = !tem ? 'Esta música ainda não tem cifra.' : `${c.f.length === 1 ? '1 verso não estava' : c.f.length + ' versos não estavam'} na cifra copiada (traço ao lado). Confira.`;
+  if (!tem) return;
+  // desligada, cada verso volta a ser só texto (idêntico a antes); os elementos são os mesmos, então o destaque do tempo continua
+  const V = versos(s); $('lyrics').querySelectorAll('.ln').forEach(e => { const i = +e.dataset.i; e.innerHTML = cifraOn ? versoCifra(V[i], c.v[i]) : esc(V[i]); e.classList.toggle('conf', cifraOn && c.f.includes(i)); });
+  const { t, bem } = tomDe(c), n = c.tr || 0;
+  $('cifra-tom').textContent = 'Tom ' + mudaTom((t.match(/^[A-G][#b]?(?:m(?!aj))?/) || [t])[0], n, bem) + (n ? ` (${n > 0 ? '+' : ''}${n})` : '') + (c.capo ? ` · capo ${c.capo}` : '');
+  $('lyrics').querySelectorAll('[data-a]').forEach(e => e.textContent = mudaTom(e.dataset.a, n, bem)); folgaCifra();
+}
+// acorde mais largo que a palavra não abre buraco no verso: passa por cima do texto seguinte, se não encostar no próximo acorde nem na borda
+function folgaCifra() {
+  if (!$('lyrics').classList.contains('cifra-on')) return;
+  const bs = [...$('lyrics').querySelectorAll('.pal b')]; bs.forEach(b => b.classList.add('solto'));
+  const lim = $('lyrics').getBoundingClientRect().right, R = document.createRange();
+  for (let volta = 0; volta < 8; volta++) { // ajustar um acorde empurra os seguintes: repete até ninguém encostar
+    const larg = bs.map(b => { R.selectNodeContents(b); return R.getBoundingClientRect(); });
+    const aperta = bs.filter((b, i) => { const r = larg[i], p = larg[i + 1]; return b.classList.contains('solto') && (r.right > lim || (p && Math.abs(p.top - r.top) < r.height / 2 && p.left < r.right + r.height * .3)); });
+    if (!aperta.length) break; aperta.forEach(b => b.classList.remove('solto'));
+  }
+}
+window.addEventListener('resize', folgaCifra);
+function ligaCifra(on) { cifraOn = on; if (on) localStorage.setItem('hq-cifras', '1'); else localStorage.removeItem('hq-cifras'); }
+$('cifra-btn').onclick = () => { ligaCifra(!cifraOn); uiCifra(); if (T.on) centraliza(); };
+const tom = d => { const c = song(ctx.songId).cifra; let n = (c.tr || 0) + d; if (n > 6) n -= 12; if (n < -5) n += 12; c.tr = n; save(); uiCifra(); if (T.on) centraliza(); };
+$('tom-menos').onclick = () => tom(-1); $('tom-mais').onclick = () => tom(1);
+$('cifra-mais').onclick = () => { uiCifra.abre = !uiCifra.abre; uiCifra(); };
+$('cifra-busca').onclick = () => { const s = song(ctx.songId); window.open('https://www.cifraclub.com.br/?q=' + encodeURIComponent((s.title.replace(/\(.*?\)/g, '') + ' ' + (s.artist || '')).trim()), 'busca-cifra'); };
+const colarManual = () => { $('cifra-manual').classList.remove('hidden'); $('cifra-texto').value = ''; $('cifra-texto').focus(); };
+$('cifra-colar').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { return colarManual(); }
+  if (!t || !ehCifra(t)) { toast('O que está copiado não é uma cifra. Copie a cifra ou cole aqui.'); return colarManual(); } colaCifra(ctx.songId, t); };
+$('cifra-ok').onclick = () => colaCifra(ctx.songId, $('cifra-texto').value);
+$('cifra-tirar').onclick = () => { if (!confirm('Tirar a cifra desta música? A letra e os tempos ficam.')) return; delete song(ctx.songId).cifra; save(); openSong(ctx.list, ctx.pos, ctx.setId, false); };
+
 function renderLetra(s) {
   const el = $('lyrics'); el.classList.remove('tempo-on', 'gravando');
   T.pos = 0; T.i = -2; T.marcos = []; T.vel = 0;
   const cantavel = !!s.lyrics && s.lyrics !== '(Instrumental)';
   $('tempo-tools').classList.toggle('hidden', !cantavel || !dev);
   $('tempo-gravar').textContent = temTempo(s) ? '⏱ Regravar o tempo' : '⏱ Gravar o tempo';
-  if (!cantavel) { el.textContent = s.lyrics; return; }
+  const cf = temCifra(s) ? s.cifra : null; uiCifra.abre = false;
+  if (!cantavel) { el.textContent = s.lyrics; if (cf) el.insertAdjacentHTML('beforeend', linhasSo(cf, 0) + linhasSo(cf, cf.v.length)); uiCifra(); return; }
   const t = temTempo(s) ? s.tempo.t : null; let n = 0, h = '';
   const nota = seg => { const m = T.marcos.length; h += `<div class="ln-nota" data-m="${m}" aria-label="instrumental">♪</div>`; T.marcos.push({ t: seg, m }); };
   // sem a lista de instrumentais (tempo gravado por vocês): deduz pelas pausas longas entre versos
@@ -1129,11 +1320,13 @@ function renderLetra(s) {
   if (t && t[0] > 5) nota(0);
   for (const l of s.lyrics.split('\n')) {
     if (!l.trim()) { h += '<div class="ln-gap"></div>'; continue; }
+    if (cf) h += linhasSo(cf, n);
     h += `<div class="ln" data-i="${n}">${esc(l)}</div>`;
     if (t) { T.marcos.push({ t: t[n], i: n }); if (inst.has(n)) nota(inst.get(n)); }
     n++;
   }
-  el.innerHTML = h;
+  if (cf) h += linhasSo(cf, n);
+  el.innerHTML = h; uiCifra();
 }
 const elMarco = k => k < 0 ? null : $('lyrics').querySelector('i' in T.marcos[k] ? `.ln[data-i="${T.marcos[k].i}"]` : `.ln-nota[data-m="${T.marcos[k].m}"]`);
 function destaca(k) {
@@ -1239,6 +1432,8 @@ $('f-lyrics').addEventListener('paste', () => setTimeout(() => {
   const lines = $('f-lyrics').value.replace(/\r/g, '').split('\n');
   const first = lines.findIndex(l => l.trim());
   if (first < 0) return;
+  const cc = $('f-lyrics').value.match(RE_CC); // cifra copiada: nome e artista vêm no cabeçalho
+  if (cc) { const p = cc[1].split(' | ')[0].split(' - '); $('f-title').value = p[0].trim(); if (p[1] && !$('f-artist').value.trim()) $('f-artist').value = p[1].trim(); return; }
   const cand = lines[first].trim();
   if (cand.length <= 60 && lines.slice(first + 1).some(l => l.trim())) {
     $('f-title').value = cand;
@@ -1247,10 +1442,13 @@ $('f-lyrics').addEventListener('paste', () => setTimeout(() => {
 }, 0));
 function cleanLyrics(t) { return t.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim(); }
 $('edit-save').onclick = () => {
-  const title = $('f-title').value.trim(), lyrics = cleanLyrics($('f-lyrics').value), artist = $('f-artist').value.trim();
+  const title = $('f-title').value.trim(), artist = $('f-artist').value.trim(); let lyrics = cleanLyrics($('f-lyrics').value);
   if (!title) return toast('Coloque o nome da música.');
-  if (editingSong) { const s = song(editingSong); levaTempo(s, lyrics); Object.assign(s, { title, artist, lyrics }); }
-  else db.songs.push({ id: uid(), title, artist, lyrics });
+  const cf = ehCifra(lyrics) ? leCifra(lyrics) : null; if (cf) lyrics = cf.letra; // colou uma cifra: separa letra e acordes
+  let s = editingSong && song(editingSong);
+  if (s) { levaTempo(s, lyrics); levaCifra(s, lyrics); Object.assign(s, { title, artist, lyrics }); }
+  else db.songs.push(s = { id: uid(), title, artist, lyrics });
+  if (cf) aplicaCifra(s, cf, encaixaCifra(cf.itens, lyrics));
   save(); toast(lyrics ? 'Salvo!' : 'Salvo (ainda sem letra)');
   if (editingSong && ctx.songId === editingSong) openSong(ctx.list, ctx.pos, ctx.setId, false);
   back(); renderHome();
@@ -1641,11 +1839,12 @@ function saveFill(text) {
     if (a && b && !a.includes(b) && !b.includes(a) &&
         !confirm(`A letra copiada é de "${m[1]}", mas a música atual é "${s.title}".\n\nSalvar mesmo assim?`)) return;
   }
-  const lyr = stripHeader(text, s);
+  const cf = ehCifra(text) ? leCifra(text) : null; // colou uma cifra: guarda a letra e os acordes
+  const lyr = cf ? cf.letra : stripHeader(text, s);
   if (lyr.length < 20) return toast('O texto está muito curto. Copie a letra inteira.');
   if (lastClip && norm(text) === norm(lastClip)) return toast('Essa é a letra anterior. Copie a letra desta música.');
   lastClip = text;
-  s.lyrics = lyr; save();
+  s.lyrics = lyr; if (cf) aplicaCifra(s, cf, encaixaCifra(cf.itens, lyr)); save();
   lastFill = s.id;
   $('fill-last-title').textContent = s.title;
   $('fill-last-prev').textContent = lyr.split('\n').slice(0, 3).join('\n') + '\n…';
@@ -1705,6 +1904,8 @@ function addSeed() {
 }
 // favorito "Copiar letra": vira um link javascript: para arrastar à barra de favoritos
 if (window.COPIAR_LETRA) $('bm-link').href = 'javascript:(' + encodeURIComponent(String(window.COPIAR_LETRA)) + ')()';
+if (window.COPIAR_CIFRA) $('bm-cifra').href = 'javascript:(' + encodeURIComponent(String(window.COPIAR_CIFRA)) + ')()';
+$('bm-cifra').onclick = e => { e.preventDefault(); toast('Arraste este botão para a barra de favoritos.'); };
 $('bm-link').onclick = e => { e.preventDefault(); toast('Arraste este botão para a barra de favoritos.'); };
 $('fill-bm').onclick = () => { $('btn-menu').click(); setTimeout(() => $('bm-box').scrollIntoView({ behavior: 'smooth' }), 50); };
 $('m-seed').onclick =() => { const n = addSeed(); toast(n ? `${n} música(s) adicionada(s)` : 'Nada faltando — tudo já está na lista.'); };
