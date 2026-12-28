@@ -458,7 +458,8 @@
   #cifra-tools button { font-size: 14px; min-height: 40px; flex: 0 0 auto; }
   #cifra-tools textarea { width: 100%; min-height: 120px; font: 14px/1.4 monospace; white-space: pre; }
   #cifra-tools .tom { display: inline-flex; align-items: center; } #cifra-tools .tom.hidden { display: none; }
-  #cifra-tom { font-weight: 800; font-size: 15px; }
+  #cifra-tom { font-weight: 800; font-size: 15px; min-width: 7.6em; text-align: center; white-space: nowrap; } /* largura fixa: o + não sai do lugar */
+  #cifra-capo:empty { display: none; }
   #grava-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--panel); border-top: 2px solid var(--accent);
     padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); text-align: center; }
   #grava-bar .row { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
@@ -589,7 +590,7 @@
       <div id="cifra-tools" class="hidden">
         <div class="row">
           <button class="ghost" id="cifra-btn" aria-pressed="false">🎸 Cifras</button>
-          <span class="so-cifra tom"><button class="ghost" id="tom-menos" aria-label="Baixar o tom">−</button><span id="cifra-tom"></span><button class="ghost" id="tom-mais" aria-label="Subir o tom">+</button></span>
+          <span class="so-cifra tom"><button class="ghost" id="tom-menos" aria-label="Baixar o tom">−</button><span id="cifra-tom"></span><button class="ghost" id="tom-mais" aria-label="Subir o tom">+</button></span><span class="so-cifra hint" id="cifra-capo"></span>
           <button class="ghost so-cifra" id="cifra-mais">Trocar cifra</button>
         </div>
         <div id="cifra-por" class="hidden">
@@ -1277,7 +1278,8 @@ function uiCifra() {
   // desligada, cada verso volta a ser só texto (idêntico a antes); os elementos são os mesmos, então o destaque do tempo continua
   const V = versos(s); $('lyrics').querySelectorAll('.ln').forEach(e => { const i = +e.dataset.i; e.innerHTML = cifraOn ? versoCifra(V[i], c.v[i]) : esc(V[i]); e.classList.toggle('conf', cifraOn && c.f.includes(i)); });
   const { t, bem } = tomDe(c), n = c.tr || 0;
-  $('cifra-tom').textContent = 'Tom ' + mudaTom((t.match(/^[A-G][#b]?(?:m(?!aj))?/) || [t])[0], n, bem) + (n ? ` (${n > 0 ? '+' : ''}${n})` : '') + (c.capo ? ` · capo ${c.capo}` : '');
+  $('cifra-tom').textContent = 'Tom ' + mudaTom((t.match(/^[A-G][#b]?(?:m(?!aj))?/) || [t])[0], n, bem) + (n ? ` (${n > 0 ? '+' : ''}${n})` : '');
+  $('cifra-capo').textContent = c.capo ? `capo ${c.capo}` : '';
   $('lyrics').querySelectorAll('[data-a]').forEach(e => e.textContent = mudaTom(e.dataset.a, n, bem)); folgaCifra();
 }
 // acorde mais largo que a palavra não abre buraco no verso: passa por cima do texto seguinte, se não encostar no próximo acorde nem na borda
