@@ -439,6 +439,12 @@
   #lyrics.tempo-on .ln-nota { opacity: .4; }
   #lyrics.tempo-on .ln-nota.agora { opacity: 1; font-weight: 800; }
   #lyrics.gravando .ln-nota { display: none; }
+  /* com as cifras ligadas, a intro e os solos seguem as linhas de acordes no lugar do ♪ */
+  .cifra-on .ln-nota.troca { display: none; }
+  .cifra-on .ln-ac[data-r] { cursor: pointer; }
+  #lyrics.tempo-on .ln-ac { opacity: .5; }
+  #lyrics.tempo-on .ln-ac.foi { opacity: .3; }
+  #lyrics.tempo-on .ln-ac.agora { opacity: 1; }
   #lyrics.gravando .ln { opacity: .4; }
   #lyrics.gravando .ln.foi { opacity: .75; }
   #lyrics.gravando .ln.agora { opacity: 1; font-weight: 800; color: var(--accent); }
@@ -1366,7 +1372,7 @@ function versoCifra(l, ac) {
   if (k < ac.length) h += '<span class="pal">' + ac.slice(k).map(a => `<span class="seg vz">${b(a[1])}&nbsp;</span>`).join('') + '</span>';
   return h;
 }
-const linhasSo = (c, j) => c.x.filter(x => x[0] === j).map(x => `<div class="ln-ac">${x[1] ? `<i>${esc(x[1])}</i>` : ''}${x[2].split(' ').map(a => `<b data-a="${esc(a)}"></b>`).join('')}</div>`).join('');
+const linhasSo = (c, j) => c.x.map((x, r) => [...x, r]).filter(x => x[0] === j).map(x => `<div class="ln-ac" data-l="${x[3]}">${x[1] ? `<i>${esc(x[1])}</i>` : ''}${x[2].split(' ').map(a => `<b data-a="${esc(a)}"></b>`).join('')}</div>`).join('');
 function uiCifra() {
   const s = song(ctx.songId); if (!s) return; const tem = temCifra(s), c = s.cifra;
   $('cifra-tools').classList.remove('hidden');
@@ -1375,6 +1381,7 @@ function uiCifra() {
   if (!dev) $('cifra-mais').classList.add('hidden'); // "Trocar cifra" guardado: por enquanto só no modo desenvolvedor
   $('cifra-por').classList.toggle('hidden', !cifraOn || (tem && !uiCifra.abre)); $('cifra-manual').classList.add('hidden');
   $('lyrics').classList.toggle('cifra-on', cifraOn && tem);
+  if (T.semAc) { T.marcos = cifraOn && tem ? T.comAc : T.semAc; T.i = -2; } // ligou ou desligou tocando: acha o ponto de novo
   const av = $('cifra-aviso'); av.classList.toggle('hidden', !cifraOn || (tem && !c.f.length));
   av.textContent = !tem ? 'Esta música ainda não tem cifra.' : `${c.f.length === 1 ? '1 verso não estava' : c.f.length + ' versos não estavam'} na cifra copiada (traço ao lado). Confira.`;
   if (!tem) return;
@@ -1411,7 +1418,7 @@ $('cifra-tirar').onclick = () => { if (!confirm('Tirar a cifra desta música? A 
 
 function renderLetra(s) {
   const el = $('lyrics'); el.classList.remove('tempo-on', 'gravando');
-  T.pos = 0; T.i = -2; T.marcos = []; T.vel = 0;
+  T.pos = 0; T.i = -2; T.marcos = []; T.semAc = null; T.vel = 0;
   const cantavel = !!s.lyrics && s.lyrics !== '(Instrumental)';
   $('tempo-tools').classList.toggle('hidden', !cantavel || !dev);
   $('tempo-gravar').textContent = temTempo(s) ? '⏱ Regravar o tempo' : '⏱ Gravar o tempo';
@@ -1422,7 +1429,7 @@ function renderLetra(s) {
   // sem a lista de instrumentais (tempo gravado por vocês): deduz pelas pausas longas entre versos
   const inst = t && new Map(s.tempo.p || versos(s).map((l, i) => { const canta = Math.max(4, l.trim().split(/\s+/).length * .5 + 1);
     return [i, t[i] + canta, (i + 1 < t.length ? t[i + 1] : s.tempo.dur || 0) - t[i] - canta]; }).filter(x => x[2] >= 6));
-  if (t && t[0] > 5) nota(0);
+  if (t && t[0] >= 3) nota(0);
   for (const l of s.lyrics.split('\n')) {
     if (!l.trim()) { h += '<div class="ln-gap"></div>'; continue; }
     if (cf) h += linhasSo(cf, n);
@@ -1431,12 +1438,28 @@ function renderLetra(s) {
     n++;
   }
   if (cf) h += linhasSo(cf, n);
-  el.innerHTML = h; uiCifra();
+  el.innerHTML = h; T.semAc = T.marcos; T.comAc = t && cf ? marcosAcordes(s, inst) : T.marcos; uiCifra();
 }
-const elMarco = k => k < 0 ? null : $('lyrics').querySelector('i' in T.marcos[k] ? `.ln[data-i="${T.marcos[k].i}"]` : `.ln-nota[data-m="${T.marcos[k].m}"]`);
+// segundos em que cada linha só de acordes (intro, solo, final) toca: divide a pausa pelo número de acordes de cada linha
+function marcosAcordes(s, inst) {
+  const { t, dur } = s.tempo, x = s.cifra.x, V = versos(s), n = t.length, linhas = [], cobertas = new Set();
+  for (const j of new Set(x.map(l => l[0]))) {
+    const L = x.map((l, r) => ({ r, q: l[2].split(' ').length, j: l[0] })).filter(l => l.j === j);
+    const ini = !j ? 0 : inst.has(j - 1) ? inst.get(j - 1) : t[j - 1] + Math.max(3, V[j - 1].trim().split(/\s+/).length * .45 + 1);
+    const jan = (j < n ? t[j] : Math.max(dur || 0, t[n - 1] + 8)) - ini, tot = L.reduce((a, l) => a + l.q, 0);
+    if (jan < (j ? Math.max(2.5, L.length) : .5)) continue; // não há pausa ali: segue os versos
+    let a = 0; for (const l of L) { linhas.push({ t: ini + jan * a / tot, r: l.r }); a += l.q; }
+    cobertas.add(j ? inst.get(j - 1) : 0);
+  }
+  const notas = T.marcos.filter(m => 'm' in m && cobertas.has(m.t));
+  notas.forEach(m => $('lyrics').querySelector(`.ln-nota[data-m="${m.m}"]`).classList.add('troca'));
+  linhas.forEach(l => { $('lyrics').querySelector(`.ln-ac[data-l="${l.r}"]`).dataset.r = l.r; });
+  return [...T.marcos.filter(m => !notas.includes(m)), ...linhas].sort((a, b) => a.t - b.t);
+}
+const elMarco = k => k < 0 || !T.marcos[k] ? null : $('lyrics').querySelector('r' in T.marcos[k] ? `.ln-ac[data-r="${T.marcos[k].r}"]` : 'i' in T.marcos[k] ? `.ln[data-i="${T.marcos[k].i}"]` : `.ln-nota[data-m="${T.marcos[k].m}"]`);
 function destaca(k) {
   if (k === T.i) return; T.i = k;
-  const at = elMarco(k), vi = [...$('lyrics').querySelectorAll('.ln, .ln-nota')], ia = vi.indexOf(at);
+  const at = elMarco(k), vi = [...$('lyrics').querySelectorAll('.ln, .ln-nota, .ln-ac')], ia = vi.indexOf(at);
   vi.forEach((e, x) => { e.classList.toggle('foi', x < ia); e.classList.toggle('agora', x === ia); });
   if (at) centraliza();
 }
@@ -1480,9 +1503,9 @@ function uiTempo() {
 $('tempo-ajuste').onclick = () => { const s = song(ctx.songId); delete s.tempo.vel; if (T.on) T.base = performance.now() - T.pos * 1000; save(); uiTempo(); };
 // tocar num verso: vai para ele e segue no tempo dali
 $('lyrics').addEventListener('click', e => {
-  const l = e.target.closest('.ln, .ln-nota'); if (!l) return;
+  const l = e.target.closest('.ln, .ln-nota, .ln-ac[data-r]'); if (!l) return;
   if (G) return marcarVerso();
-  const s = song(ctx.songId); if (temTempo(s)) tocarTempo('m' in l.dataset ? T.marcos[+l.dataset.m].t : s.tempo.t[+l.dataset.i]); });
+  const s = song(ctx.songId); if (temTempo(s)) tocarTempo('r' in l.dataset ? T.comAc.find(m => m.r === +l.dataset.r).t : 'm' in l.dataset ? T.semAc.find(m => m.m === +l.dataset.m).t : s.tempo.t[+l.dataset.i]); });
 $('v-read').addEventListener('touchstart', () => { T.dedo = true; }, { passive: true });
 ['touchend', 'touchcancel'].forEach(ev => window.addEventListener(ev, e => { if (e.touches.length) return; T.dedo = false;
   if (T.puxar) setTimeout(() => { if (T.on && T.puxar) centraliza(); }, 120); }, { passive: true }));
